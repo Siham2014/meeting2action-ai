@@ -15,6 +15,7 @@ Automatisation de suivi et de notification simulée pour **MEETING2ACTION AI**, 
   4. **Edit Fields** par type d'événement (normalisation + template et message simulé)
   5. **Simulated Audit Log** (`email_sent: false`, `simulated_dispatch: true`, `log_mode: "simulation_only"`)
   6. **Respond 200 Success**
+- `workflows/M2A_ACTION_EVENT_DEMO.json` — Copie temporaire indépendante **`M2A_ACTION_EVENT_DEMO`** dédiée aux tests en Production URL (`POST /m2a-action-event-demo`), préconfigurée avec `authentication: "headerAuth"` (en-tête `X-M2A-Webhook-Token`, credential temporaire à créer dans n8n sans jamais l'enregistrer dans Git).
 - `workflows/M2A_ACTION_REMINDER.json` — Second workflow simple **`M2A_ACTION_REMINDER`** (rappel/relance testable sans dépendre d'API backend inexistante) :
   1. **Webhook Reminder Batch** (`POST /m2a-action-reminder`)
   2. **Evaluate Action Reminders** (évalue un lot `{ "reference_date", "items": Action[] }` aligné sur `GET /api/meetings/{id}/actions` : repère les actions `BLOCKED`, `IN_REVIEW` ou en retard `due_date < reference_date`, hors `APPROVED`)
@@ -79,7 +80,7 @@ Set-Location "C:\Users\pc\Desktop\meeting2action-n8n"
 .\n8n\scripts\test_action_event_webhook.ps1 `
   -WebhookUrl "https://siham-alyassoul.app.n8n.cloud/webhook-test/m2a-action-event"
 
-# Option 2 : URL de production sur workflow de demo securise par Header Auth (apres autorisation humaine)
+# Option 2 : URL de production sur M2A_ACTION_EVENT_DEMO securise par Header Auth (apres autorisation et creation du credential dans n8n)
 $env:M2A_WEBHOOK_TOKEN = "VOTRE_JETON_TEMPORAIRE"
 .\n8n\scripts\test_action_event_webhook.ps1 `
   -WebhookUrl "https://siham-alyassoul.app.n8n.cloud/webhook/m2a-action-event-demo"

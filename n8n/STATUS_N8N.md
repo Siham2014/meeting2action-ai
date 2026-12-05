@@ -17,6 +17,9 @@
   - `Validate Required Fields` (`IF` sur `event_type`, `action_id`, `assignee`) → HTTP `400` (`MISSING_REQUIRED_FIELDS`) si incomplet
   - `Route Event Type` (`Switch` sur les 4 événements du contrat + sortie fallback HTTP `400` `UNSUPPORTED_EVENT_TYPE`)
   - `Edit Fields - Created / Submitted / Approved / Blocked` → `Simulated Audit Log` (`email_sent: false`, `simulated_dispatch: true`, `log_mode: "simulation_only"`) → `Respond 200 Success`
+- `n8n/workflows/M2A_ACTION_EVENT_DEMO.json` (13 nœuds, copie temporaire indépendante pour tests Production URL) :
+  - Même logique et mêmes nœuds de simulation que `M2A_ACTION_EVENT.json` (`email_sent: false`, aucun credential applicatif)
+  - Webhook dédié `POST /m2a-action-event-demo` préconfiguré avec `authentication: "headerAuth"` (en-tête attendu `X-M2A-Webhook-Token`, sans aucun secret ni ID de credential stocké dans Git)
 - `n8n/workflows/M2A_ACTION_REMINDER.json` (5 nœuds) :
   - `Webhook Reminder Batch` (`POST /m2a-action-reminder`, `responseMode: "responseNode"`)
   - `Evaluate Action Reminders` (évalue `{ "reference_date", "items": Action[] }` pour repérer `BLOCKED`, `IN_REVIEW` et échéances dépassées hors `APPROVED`, sans envoi réel d'e-mail)
@@ -58,8 +61,16 @@
 - **Diagnostic `HTTP 404` :** les Test URLs (`/webhook-test/...`) dans n8n Cloud sont à usage unique (1 requête par clic sur *Listen for test event* / *Execute workflow*) et expirent rapidement (~120 s). Les deux premiers tests (`action.created`, `action.submitted`) ont consommé/validé la route et le traitement réel du workflow ; les appels suivants sans ré-écoute active ont reçu `HTTP 404 webhook not registered` avant toute exécution du workflow.
 - **Audit des nœuds `M2A_ACTION_EVENT.json` :** vérification complète des expressions (`$json.body?.<champ> ?? $json.<champ>`), routage `Switch v3`, conservation des champs (`Simulated Audit Log` avec `includeOtherFields: true`) et unicité des nœuds `Respond to Webhook`. Correction locale appliquée sur `due_date` (`?? null` → `?? ''`) dans les 4 nœuds `Edit Fields - *` pour rester strictement cohérent avec `"type": "string"`.
 
+### Préparation locale de `M2A_ACTION_EVENT_DEMO.json` (étape 1)
+- Copie indépendante créée dans `n8n/workflows/M2A_ACTION_EVENT_DEMO.json` (UUIDs distincts, nom `M2A_ACTION_EVENT_DEMO`, chemin `m2a-action-event-demo`, `authentication: "headerAuth"` pour l'en-tête `X-M2A-Webhook-Token`, aucun secret ni credential distant enregistré dans Git).
+- Validateur `n8n/scripts/validate_workflows.py` étendu pour vérifier `M2A_ACTION_EVENT_DEMO.json` (13 nœuds, connexions, chemin `m2a-action-event-demo`, `headerAuth`, absence d'e-mail actif et absence de secrets).
+- Aucun workflow distant créé, modifié, publié ou activé automatiquement sur n8n Cloud.
+
 ## 4. Prochaines étapes
-1. **Autorisation humaine préalable (recommandé pour éviter les 404 répétés) :** décider entre (A) créer un workflow de démonstration distinct sécurisé par **`Header Auth`** (`X-M2A-Webhook-Token`) et l'activer temporairement pour tester les 4 cas restants via sa Production URL, ou (B) continuer sur `/webhook-test/m2a-action-event` en attendant explicitement l'état d'écoute active avant chaque appel.
-2. Exécuter `.\n8n\scripts\test_action_event_webhook.ps1` sur l'URL choisie pour valider `action.approved`, `action.blocked`, `action.unknown` (`400`) et champ `assignee` manquant (`400`).
-3. Renseigner dans `n8n/STATUS_N8N.md` les résultats réels et les identifiants/liens n8n des workflows, puis tester `M2A_ACTION_REMINDER` (`04_reminder_batch.json` + cas HTTP 400).
-4. Désactiver tout workflow de démo temporaire non protégé et préparer l'intégration avec le backend FastAPI.
+1. **Configuration manuelle par l'utilisatrice sur n8n Cloud :** importer `n8n/workflows/M2A_ACTION_EVENT_DEMO.json` dans un nouveau workflow, créer un credential temporaire **Header Auth** (`Name: X-M2A-Webhook-Token`, `Value:` jeton temporaire local non commité), le rattacher au nœud `Webhook Action Event`, enregistrer et publier/activer temporairement `M2A_ACTION_EVENT_DEMO`.
+2. **Tests séquentiels sur `https://siham-alyassoul.app.n8n.cloud/webhook/m2a-action-event-demo` :** exécuter `.\n8n\scripts\test_action_event_webhook.ps1` avec `$env:M2A_WEBHOOK_TOKEN` pour valider :
+   - `action.approved` (`01_action_approved.json`) : HTTP `200` attendu
+   - `action.blocked` (`02_action_blocked.json`) : HTTP `200` attendu
+   - `action.unknown` : HTTP `400` (`UNSUPPORTED_EVENT_TYPE`) attendu
+   - `assignee` manquant : HTTP `400` (`MISSING_REQUIRED_FIELDS`) attendu
+3. **Nettoyage après tests :** désactiver/dépublier `M2A_ACTION_EVENT_DEMO`, documenter les résultats réels dans `n8n/STATUS_N8N.md`, puis tester `M2A_ACTION_REMINDER` (`04_reminder_batch.json` + cas HTTP `400`) avant de préparer l'intégration FastAPI.

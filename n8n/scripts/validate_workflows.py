@@ -127,10 +127,10 @@ def validate_workflow_file(path: Path) -> dict:
     return data
 
 
-def verify_action_event_structure(wf: dict) -> None:
-    """Verify M2A_ACTION_EVENT nodes, switch routes, and HTTP status codes."""
-    if wf.get("name") != "M2A_ACTION_EVENT":
-        raise AssertionError(f"Expected workflow name M2A_ACTION_EVENT, got {wf.get('name')}")
+def verify_action_event_structure(wf: dict, expected_name: str = "M2A_ACTION_EVENT") -> None:
+    """Verify M2A_ACTION_EVENT (or DEMO) nodes, switch routes, and HTTP status codes."""
+    if wf.get("name") != expected_name:
+        raise AssertionError(f"Expected workflow name {expected_name}, got {wf.get('name')}")
 
     nodes_by_name = {n["name"]: n for n in wf["nodes"]}
     required_nodes = (
@@ -165,6 +165,21 @@ def verify_action_event_structure(wf: dict) -> None:
     assert nodes_by_name["Respond 200 Success"]["parameters"]["options"]["responseCode"] == 200
     assert nodes_by_name["Respond 400 Validation Error"]["parameters"]["options"]["responseCode"] == 400
     assert nodes_by_name["Respond 400 Unknown Event"]["parameters"]["options"]["responseCode"] == 400
+
+
+def verify_action_event_demo_structure(wf: dict) -> None:
+    """Verify M2A_ACTION_EVENT_DEMO structure, dedicated path, and Header Auth."""
+    verify_action_event_structure(wf, expected_name="M2A_ACTION_EVENT_DEMO")
+    nodes_by_name = {n["name"]: n for n in wf["nodes"]}
+    webhook_params = nodes_by_name["Webhook Action Event"]["parameters"]
+    if webhook_params.get("path") != "m2a-action-event-demo":
+        raise AssertionError(
+            f"Demo webhook path must be 'm2a-action-event-demo', got {webhook_params.get('path')!r}"
+        )
+    if webhook_params.get("authentication") != "headerAuth":
+        raise AssertionError(
+            f"Demo webhook must require 'headerAuth', got {webhook_params.get('authentication')!r}"
+        )
 
 
 def verify_reminder_structure(wf: dict) -> None:
@@ -289,6 +304,7 @@ def validate_examples() -> None:
 def main() -> int:
     expected_workflows = {
         WORKFLOWS_DIR / "M2A_ACTION_EVENT.json": verify_action_event_structure,
+        WORKFLOWS_DIR / "M2A_ACTION_EVENT_DEMO.json": verify_action_event_demo_structure,
         WORKFLOWS_DIR / "M2A_ACTION_REMINDER.json": verify_reminder_structure,
     }
 

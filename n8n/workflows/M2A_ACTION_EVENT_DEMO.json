@@ -1,0 +1,863 @@
+{
+  "name": "M2A_ACTION_EVENT_DEMO",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2a-action-event-demo",
+        "responseMode": "responseNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "60000001-0000-4000-8000-000000000001",
+      "name": "Webhook Action Event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        360
+      ],
+      "webhookId": "c2c10001-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "70000001-0000-4000-8000-000000000001",
+              "leftValue": "={{ ($json.body?.event_type ?? $json.event_type ?? '').toString().trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "70000001-0000-4000-8000-000000000002",
+              "leftValue": "={{ ($json.body?.action_id ?? $json.action_id ?? '').toString().trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "70000001-0000-4000-8000-000000000003",
+              "leftValue": "={{ ($json.body?.assignee ?? $json.assignee ?? '').toString().trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "60000001-0000-4000-8000-000000000002",
+      "name": "Validate Required Fields",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80000003-0000-4000-8000-000000000001",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "80000003-0000-4000-8000-000000000002",
+              "name": "error",
+              "value": "MISSING_REQUIRED_FIELDS",
+              "type": "string"
+            },
+            {
+              "id": "80000003-0000-4000-8000-000000000003",
+              "name": "detail",
+              "value": "Les champs event_type, action_id et assignee sont obligatoires.",
+              "type": "string"
+            },
+            {
+              "id": "80000003-0000-4000-8000-000000000004",
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "60000001-0000-4000-8000-000000000003",
+      "name": "Build Validation Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        700,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "60000001-0000-4000-8000-000000000004",
+      "name": "Respond 400 Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.body?.event_type ?? $json.event_type ?? '').toString().trim() }}",
+                    "rightValue": "action.created",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "action.created"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.body?.event_type ?? $json.event_type ?? '').toString().trim() }}",
+                    "rightValue": "action.submitted",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "action.submitted"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.body?.event_type ?? $json.event_type ?? '').toString().trim() }}",
+                    "rightValue": "action.approved",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "action.approved"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.body?.event_type ?? $json.event_type ?? '').toString().trim() }}",
+                    "rightValue": "action.blocked",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "action.blocked"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "60000001-0000-4000-8000-000000000005",
+      "name": "Route Event Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        700,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80000006-0000-4000-8000-000000000001",
+              "name": "event_id",
+              "value": "={{ $json.body?.event_id ?? $json.event_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000002",
+              "name": "event_type",
+              "value": "action.created",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000003",
+              "name": "occurred_at",
+              "value": "={{ $json.body?.occurred_at ?? $json.occurred_at ?? $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000004",
+              "name": "meeting_id",
+              "value": "={{ $json.body?.meeting_id ?? $json.meeting_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000005",
+              "name": "action_id",
+              "value": "={{ $json.body?.action_id ?? $json.action_id }}",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000006",
+              "name": "title",
+              "value": "={{ $json.body?.title ?? $json.title ?? 'Action sans titre' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000007",
+              "name": "assignee",
+              "value": "={{ $json.body?.assignee ?? $json.assignee }}",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000008",
+              "name": "due_date",
+              "value": "={{ $json.body?.due_date ?? $json.due_date ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000009",
+              "name": "notification_template",
+              "value": "action_assigned",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000010",
+              "name": "severity",
+              "value": "info",
+              "type": "string"
+            },
+            {
+              "id": "80000006-0000-4000-8000-000000000011",
+              "name": "simulation_message",
+              "value": "={{ '[SIMULATION] Nouvelle action attribuée à ' + ($json.body?.assignee ?? $json.assignee) + ' : ' + ($json.body?.title ?? $json.title ?? $json.body?.action_id ?? $json.action_id) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "60000001-0000-4000-8000-000000000006",
+      "name": "Edit Fields - Created",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80000007-0000-4000-8000-000000000001",
+              "name": "event_id",
+              "value": "={{ $json.body?.event_id ?? $json.event_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000002",
+              "name": "event_type",
+              "value": "action.submitted",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000003",
+              "name": "occurred_at",
+              "value": "={{ $json.body?.occurred_at ?? $json.occurred_at ?? $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000004",
+              "name": "meeting_id",
+              "value": "={{ $json.body?.meeting_id ?? $json.meeting_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000005",
+              "name": "action_id",
+              "value": "={{ $json.body?.action_id ?? $json.action_id }}",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000006",
+              "name": "title",
+              "value": "={{ $json.body?.title ?? $json.title ?? 'Action sans titre' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000007",
+              "name": "assignee",
+              "value": "={{ $json.body?.assignee ?? $json.assignee }}",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000008",
+              "name": "due_date",
+              "value": "={{ $json.body?.due_date ?? $json.due_date ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000009",
+              "name": "notification_template",
+              "value": "review_requested",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000010",
+              "name": "severity",
+              "value": "info",
+              "type": "string"
+            },
+            {
+              "id": "80000007-0000-4000-8000-000000000011",
+              "name": "simulation_message",
+              "value": "={{ '[SIMULATION] Réalisation soumise pour contrôle humain par ' + ($json.body?.assignee ?? $json.assignee) + ' : ' + ($json.body?.title ?? $json.title ?? $json.body?.action_id ?? $json.action_id) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "60000001-0000-4000-8000-000000000007",
+      "name": "Edit Fields - Submitted",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80000008-0000-4000-8000-000000000001",
+              "name": "event_id",
+              "value": "={{ $json.body?.event_id ?? $json.event_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000002",
+              "name": "event_type",
+              "value": "action.approved",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000003",
+              "name": "occurred_at",
+              "value": "={{ $json.body?.occurred_at ?? $json.occurred_at ?? $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000004",
+              "name": "meeting_id",
+              "value": "={{ $json.body?.meeting_id ?? $json.meeting_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000005",
+              "name": "action_id",
+              "value": "={{ $json.body?.action_id ?? $json.action_id }}",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000006",
+              "name": "title",
+              "value": "={{ $json.body?.title ?? $json.title ?? 'Action sans titre' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000007",
+              "name": "assignee",
+              "value": "={{ $json.body?.assignee ?? $json.assignee }}",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000008",
+              "name": "due_date",
+              "value": "={{ $json.body?.due_date ?? $json.due_date ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000009",
+              "name": "notification_template",
+              "value": "action_approved",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000010",
+              "name": "severity",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "80000008-0000-4000-8000-000000000011",
+              "name": "simulation_message",
+              "value": "={{ '[SIMULATION] Action validée par le responsable pour ' + ($json.body?.assignee ?? $json.assignee) + ' : ' + ($json.body?.title ?? $json.title ?? $json.body?.action_id ?? $json.action_id) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "60000001-0000-4000-8000-000000000008",
+      "name": "Edit Fields - Approved",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80000009-0000-4000-8000-000000000001",
+              "name": "event_id",
+              "value": "={{ $json.body?.event_id ?? $json.event_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000002",
+              "name": "event_type",
+              "value": "action.blocked",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000003",
+              "name": "occurred_at",
+              "value": "={{ $json.body?.occurred_at ?? $json.occurred_at ?? $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000004",
+              "name": "meeting_id",
+              "value": "={{ $json.body?.meeting_id ?? $json.meeting_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000005",
+              "name": "action_id",
+              "value": "={{ $json.body?.action_id ?? $json.action_id }}",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000006",
+              "name": "title",
+              "value": "={{ $json.body?.title ?? $json.title ?? 'Action sans titre' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000007",
+              "name": "assignee",
+              "value": "={{ $json.body?.assignee ?? $json.assignee }}",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000008",
+              "name": "due_date",
+              "value": "={{ $json.body?.due_date ?? $json.due_date ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000009",
+              "name": "notification_template",
+              "value": "escalation_alert",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000010",
+              "name": "severity",
+              "value": "warning",
+              "type": "string"
+            },
+            {
+              "id": "80000009-0000-4000-8000-000000000011",
+              "name": "simulation_message",
+              "value": "={{ '[SIMULATION] Blocage signalé par ' + ($json.body?.assignee ?? $json.assignee) + ' sur : ' + ($json.body?.title ?? $json.title ?? $json.body?.action_id ?? $json.action_id) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "60000001-0000-4000-8000-000000000009",
+      "name": "Edit Fields - Blocked",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80000010-0000-4000-8000-000000000001",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "80000010-0000-4000-8000-000000000002",
+              "name": "error",
+              "value": "UNSUPPORTED_EVENT_TYPE",
+              "type": "string"
+            },
+            {
+              "id": "80000010-0000-4000-8000-000000000003",
+              "name": "detail",
+              "value": "event_type non supporté. Valeurs autorisées : action.created, action.submitted, action.approved, action.blocked.",
+              "type": "string"
+            },
+            {
+              "id": "80000010-0000-4000-8000-000000000004",
+              "name": "received_event_type",
+              "value": "={{ ($json.body?.event_type ?? $json.event_type ?? '').toString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "60000001-0000-4000-8000-000000000010",
+      "name": "Build Unknown Event Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "60000001-0000-4000-8000-000000000011",
+      "name": "Respond 400 Unknown Event",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80000012-0000-4000-8000-000000000001",
+              "name": "status",
+              "value": "ok",
+              "type": "string"
+            },
+            {
+              "id": "80000012-0000-4000-8000-000000000002",
+              "name": "log_mode",
+              "value": "simulation_only",
+              "type": "string"
+            },
+            {
+              "id": "80000012-0000-4000-8000-000000000003",
+              "name": "simulated_dispatch",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "80000012-0000-4000-8000-000000000004",
+              "name": "email_sent",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "80000012-0000-4000-8000-000000000005",
+              "name": "human_decision_required",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "80000012-0000-4000-8000-000000000006",
+              "name": "logged_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "60000001-0000-4000-8000-000000000012",
+      "name": "Simulated Audit Log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1240,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "60000001-0000-4000-8000-000000000013",
+      "name": "Respond 200 Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1480,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Action Event": {
+      "main": [
+        [
+          {
+            "node": "Validate Required Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Required Fields": {
+      "main": [
+        [
+          {
+            "node": "Route Event Type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Validation Error": {
+      "main": [
+        [
+          {
+            "node": "Respond 400 Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Event Type": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Created",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields - Submitted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields - Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields - Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Unknown Event Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Created": {
+      "main": [
+        [
+          {
+            "node": "Simulated Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Submitted": {
+      "main": [
+        [
+          {
+            "node": "Simulated Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Approved": {
+      "main": [
+        [
+          {
+            "node": "Simulated Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Blocked": {
+      "main": [
+        [
+          {
+            "node": "Simulated Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Unknown Event Error": {
+      "main": [
+        [
+          {
+            "node": "Respond 400 Unknown Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulated Audit Log": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
