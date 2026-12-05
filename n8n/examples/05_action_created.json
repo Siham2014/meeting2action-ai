@@ -1,0 +1,10 @@
+{
+  "event_id": "demo-event-004",
+  "event_type": "action.created",
+  "occurred_at": "2026-12-05T09:30:00Z",
+  "meeting_id": "demo-meeting-001",
+  "action_id": "demo-action-004",
+  "title": "Préparer le jeu de données de démo",
+  "assignee": "Sara",
+  "due_date": "2026-12-06"
+}
