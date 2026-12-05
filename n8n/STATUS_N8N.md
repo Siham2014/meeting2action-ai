@@ -9,7 +9,7 @@
   - Événements webhook autorisés : `action.created`, `action.submitted`, `action.approved`, `action.blocked`.
   - Endpoints backend prévus pour les actions : `GET /api/meetings/{id}/actions` (`{ "items": Action[] }`) et `GET /api/dashboard`. Aucun endpoint global `/api/actions` n'existe dans le contrat ; le workflow de rappel s'aligne donc sur le format `{ "items": Action[] }` sans dépendre d'API inexistante.
 - **Environnement local observé :** `Python 3.14.0` disponible ; `n8n` CLI absent localement ; aucun contrôle automatique du navigateur Windows supposé.
-- **Connexion distante n8n :** aucune URL d'instance, type d'hébergement ni clé API fournis à ce stade. **Import distant non vérifié.**
+- **Connexion distante n8n :** instance n8n Cloud fournie (`https://siham-alyassoul.app.n8n.cloud`, projet `projectId=KluBdluM2MwE01W1`). Le contrôle automatique du navigateur Chrome (`/browser`) n'a pas pu s'attacher (débogage distant non activé / `DevToolsActivePort` absent) ; l'importation et l'activation manuelle des tests sont effectuées directement par l'utilisatrice.
 
 ## 2. Livrables produits dans `n8n/`
 - `n8n/workflows/M2A_ACTION_EVENT.json` (13 nœuds) :
@@ -27,9 +27,10 @@
   - `03_action_submitted.json` (Amine)
   - `04_reminder_batch.json` (lot de 4 actions fictives)
   - `05_action_created.json` (Sara)
-- `n8n/.env.example` : modèle sans secret.
-- `n8n/README.md` : procédure d'importation manuelle, différence webhook test/production, commandes `Invoke-RestMethod` PowerShell.
+- `n8n/.env.example` : modèle sans secret (inclut `M2A_WEBHOOK_TOKEN=` vide pour Header Auth optionnelle).
+- `n8n/README.md` : procédure d'importation manuelle, diagnostic Test URL vs Production URL sécurisée par `Header Auth`, et utilisation de `test_action_event_webhook.ps1`.
 - `n8n/scripts/validate_workflows.py` : validation JSON, structurelle et simulation des routes.
+- `n8n/scripts/test_action_event_webhook.ps1` : script compatible Windows PowerShell 5.1 pour tester séquentiellement les cas restants (`action.approved`, `action.blocked`, `action.unknown`, champ `assignee` manquant), avec confirmation avant chaque requête, support `Header Auth` via `$env:M2A_WEBHOOK_TOKEN`, et distinction des verdicts `PASS`, `FAIL` et `WEBHOOK_NOT_REGISTERED`.
 
 ## 3. Résultats des vérifications réellement exécutées
 
@@ -39,13 +40,26 @@
   - `M2A_ACTION_EVENT.json` (13 nœuds) : syntaxe JSON valide, IDs/noms uniques, connexions valides, aucun nœud d'envoi d'e-mail actif, aucun credential ni secret, `responseMode="responseNode"`, 4 routes d'événements + fallback `extra` + codes HTTP `200`/`400` vérifiés.
   - `M2A_ACTION_REMINDER.json` (5 nœuds) : syntaxe JSON valide, connexions valides, aucun envoi d'e-mail, codes HTTP `200`/`400` vérifiés.
   - Exemples `01` à `05` et simulation logique (cas positifs + cas négatifs `400`) : validés.
+- **Vérification PowerShell :** parseur AST et tests unitaires locaux de `Get-M2ATestVerdict` (`PASS`, `FAIL`, `WEBHOOK_NOT_REGISTERED`) validés hors ligne.
 
-### Tests distants sur compte n8n (non exécutés)
-- **Statut :** **import distant non vérifié** (aucune connexion n8n autorisée ni configurée).
-- Aucun workflow distant créé, modifié, activé ou supprimé ; aucune exécution réelle HTTP vers une instance n8n effectuée.
+### Tests distants sur n8n Cloud (`https://siham-alyassoul.app.n8n.cloud`)
+- **Importation :** importation manuelle par l'utilisatrice (workflows conservés en mode test / non publiés ; identifiant et lien exact de chaque workflow importé à renseigner après validation).
+- **`M2A_ACTION_EVENT` (`/webhook-test/m2a-action-event`) :**
+  - `action.created` (`05_action_created.json`) : **HTTP 200 confirmé** sur n8n Cloud.
+  - `action.submitted` (`03_action_submitted.json`) : **HTTP 200 confirmé** sur n8n Cloud (`notification_template = review_requested`, parcours des nœuds confirmé).
+  - `action.approved` (`01_action_approved.json`) : **non validé** (`HTTP 404 — The requested webhook "m2a-action-event" is not registered`, verdict `WEBHOOK_NOT_REGISTERED`, échec d'enregistrement de la Test URL et non du routage).
+  - `action.blocked` (`02_action_blocked.json`) : **non validé** (`HTTP 404` `WEBHOOK_NOT_REGISTERED`).
+  - Événement inconnu (`action.unknown`, HTTP 400 attendu) : **non validé** (`HTTP 404` `WEBHOOK_NOT_REGISTERED`).
+  - Champ obligatoire manquant (`assignee` absent, HTTP 400 attendu) : **non validé** (`HTTP 404` `WEBHOOK_NOT_REGISTERED`).
+- **`M2A_ACTION_REMINDER` (`/webhook-test/m2a-action-reminder`) :**
+  - Lot fictif (`04_reminder_batch.json`) et cas invalide HTTP 400 : **non encore exécutés** (prévus après validation de `M2A_ACTION_EVENT`).
 
-## 4. Prochaines étapes (après réponse de l'utilisatrice)
-1. Confirmer le type d'hébergement (**n8n Cloud essai gratuit**, **n8n Cloud payant** ou **self-hosted**) et l'**URL de l'instance n8n** (sans mot de passe).
-2. Choisir entre :
-   - **Option A (universelle, sans API) :** importer manuellement `M2A_ACTION_EVENT.json` et `M2A_ACTION_REMINDER.json` dans l'éditeur n8n (procédure dans `n8n/README.md`), puis tester avec les commandes `Invoke-RestMethod` sur l'URL `/webhook-test/...`.
-   - **Option B (si Public API disponible et autorisée) :** fournir localement via `$env:N8N_API_KEY` une clé API limitée et à expiration courte après approbation explicite pour créer uniquement le workflow de démonstration et exécuter un test HTTP bout en bout.
+### Audit technique local et diagnostic du `HTTP 404`
+- **Diagnostic `HTTP 404` :** les Test URLs (`/webhook-test/...`) dans n8n Cloud sont à usage unique (1 requête par clic sur *Listen for test event* / *Execute workflow*) et expirent rapidement (~120 s). Les deux premiers tests (`action.created`, `action.submitted`) ont consommé/validé la route et le traitement réel du workflow ; les appels suivants sans ré-écoute active ont reçu `HTTP 404 webhook not registered` avant toute exécution du workflow.
+- **Audit des nœuds `M2A_ACTION_EVENT.json` :** vérification complète des expressions (`$json.body?.<champ> ?? $json.<champ>`), routage `Switch v3`, conservation des champs (`Simulated Audit Log` avec `includeOtherFields: true`) et unicité des nœuds `Respond to Webhook`. Correction locale appliquée sur `due_date` (`?? null` → `?? ''`) dans les 4 nœuds `Edit Fields - *` pour rester strictement cohérent avec `"type": "string"`.
+
+## 4. Prochaines étapes
+1. **Autorisation humaine préalable (recommandé pour éviter les 404 répétés) :** décider entre (A) créer un workflow de démonstration distinct sécurisé par **`Header Auth`** (`X-M2A-Webhook-Token`) et l'activer temporairement pour tester les 4 cas restants via sa Production URL, ou (B) continuer sur `/webhook-test/m2a-action-event` en attendant explicitement l'état d'écoute active avant chaque appel.
+2. Exécuter `.\n8n\scripts\test_action_event_webhook.ps1` sur l'URL choisie pour valider `action.approved`, `action.blocked`, `action.unknown` (`400`) et champ `assignee` manquant (`400`).
+3. Renseigner dans `n8n/STATUS_N8N.md` les résultats réels et les identifiants/liens n8n des workflows, puis tester `M2A_ACTION_REMINDER` (`04_reminder_batch.json` + cas HTTP 400).
+4. Désactiver tout workflow de démo temporaire non protégé et préparer l'intégration avec le backend FastAPI.

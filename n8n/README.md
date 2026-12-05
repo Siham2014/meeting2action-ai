@@ -49,22 +49,46 @@ Sur **n8n Cloud (essai gratuit)**, l'API publique n8n peut être indisponible ou
 
 ---
 
-## 2. Webhook de test vs Webhook de production
+## 2. Webhook de test vs Webhook de production (pourquoi le HTTP 404 survient)
 
 Dans n8n, chaque nœud Webhook expose deux URL distinctes :
 
-| Mode | URL type | Quand l'utiliser | Prérequis |
+| Mode | URL type | Comportement exact | Prérequis |
 |---|---|---|---|
-| **Test** | `https://<instance>/webhook-test/m2a-action-event` | Tests manuels ponctuels pendant l'édition | Cliquer sur **Execute workflow** (ou **Listen for test event**) dans l'éditeur n8n avant d'envoyer la requête ; valable pour 1 appel. |
-| **Production** | `https://<instance>/webhook/m2a-action-event` | Intégration avec le backend FastAPI ou démo continue | Le workflow doit être **sauvegardé et publié / activé** (interrupteur **Active / Published** activé après validation humaine). |
+| **Test** | `https://<instance>/webhook-test/m2a-action-event` | **Écoute éphémère à usage unique** : n8n n'enregistre l'URL en mémoire que pour **1 seule requête** et pendant un délai court (~120 s) tant que l'éditeur écoute. Dès que la requête arrive ou que le délai expire, n8n désenregistre l'URL et retourne **`HTTP 404 — The requested webhook "..." is not registered`**. Ce 404 n'est **pas** une erreur de routage interne du workflow. | Cliquer sur **Execute workflow** (ou **Listen for test event**) dans l'éditeur n8n **avant chaque requête** et attendre l'état d'écoute active. |
+| **Production** | `https://<instance>/webhook/m2a-action-event` | **Écoute persistante** : permet d'enchaîner plusieurs requêtes de test sans re-cliquer sur *Execute workflow*. Les exécutions sont visibles dans l'onglet **Executions** (pas sur le canevas en direct). | Workflow **sauvegardé et publié / activé**, idéalement sur un workflow de démonstration dédié et **sécurisé par authentification**. |
 
-> **Règle de sécurité :** ne publiez/activez le workflow en production qu'après validation humaine et en gardant `email_sent: false` (mode simulation).
+> **Règle de sécurité avant toute activation d'une Production URL :**
+> 1. Ne publiez/activez un endpoint de production qu'après **autorisation humaine explicite**.
+> 2. Vérifiez que le workflow reste en mode simulation uniquement (`email_sent: false`, aucun credential applicatif, aucune modification de données personnelles, aucune action irréversible).
+> 3. Activez **`Authentication: Header Auth`** sur le nœud `Webhook` (par exemple avec le header `X-M2A-Webhook-Token` et un jeton temporaire créé dans n8n Cloud, jamais commité dans Git) pour rejeter tout appel public non autorisé (`HTTP 403`).
+> 4. Désactivez/dépubliez le workflow de démonstration dès la fin des tests si le backend FastAPI n'y est pas encore connecté.
 
 ---
 
-## 3. Tester avec PowerShell (`Invoke-RestMethod`)
+## 3. Tester avec PowerShell (Windows PowerShell 5.1+)
 
-### A. Définir l'URL cible (mode Test par défaut)
+### A. Script dédié `test_action_event_webhook.ps1` (recommandé)
+
+Le script `n8n/scripts/test_action_event_webhook.ps1` fonctionne en Windows PowerShell 5.1 et PowerShell 7+. Il demande une confirmation avant **chaque** requête (aucun appel non confirmé) et distingue les verdicts `PASS`, `FAIL` et `WEBHOOK_NOT_REGISTERED` (`HTTP 404`).
+
+```powershell
+Set-Location "C:\Users\pc\Desktop\meeting2action-n8n"
+
+# Option 1 : URL de test (cliquer sur Execute workflow / Listen for test event avant chaque cas)
+.\n8n\scripts\test_action_event_webhook.ps1 `
+  -WebhookUrl "https://siham-alyassoul.app.n8n.cloud/webhook-test/m2a-action-event"
+
+# Option 2 : URL de production sur workflow de demo securise par Header Auth (apres autorisation humaine)
+$env:M2A_WEBHOOK_TOKEN = "VOTRE_JETON_TEMPORAIRE"
+.\n8n\scripts\test_action_event_webhook.ps1 `
+  -WebhookUrl "https://siham-alyassoul.app.n8n.cloud/webhook/m2a-action-event-demo"
+```
+
+*(Par défaut, le script teste les 4 cas restants : `action.approved`, `action.blocked`, `action.unknown`, et champ `assignee` manquant. Ajoutez `-AllCases` ou `-IncludeCreated` / `-IncludeSubmitted` pour rejouer tous les cas.)*
+
+### B. Commandes manuelles ponctuelles (`Invoke-RestMethod`)
+
 Remplacez `<VOTRE-INSTANCE>` par le domaine de votre instance n8n (ex. `mon-espace.app.n8n.cloud` ou `localhost:5678`) :
 
 ```powershell

@@ -269,7 +269,7 @@
             {
               "id": "30000002-0000-4000-8000-000000000008",
               "name": "due_date",
-              "value": "={{ $json.body?.due_date ?? $json.due_date ?? null }}",
+              "value": "={{ $json.body?.due_date ?? $json.due_date ?? '' }}",
               "type": "string"
             },
             {
@@ -350,7 +350,7 @@
             {
               "id": "30000003-0000-4000-8000-000000000008",
               "name": "due_date",
-              "value": "={{ $json.body?.due_date ?? $json.due_date ?? null }}",
+              "value": "={{ $json.body?.due_date ?? $json.due_date ?? '' }}",
               "type": "string"
             },
             {
@@ -431,7 +431,7 @@
             {
               "id": "30000004-0000-4000-8000-000000000008",
               "name": "due_date",
-              "value": "={{ $json.body?.due_date ?? $json.due_date ?? null }}",
+              "value": "={{ $json.body?.due_date ?? $json.due_date ?? '' }}",
               "type": "string"
             },
             {
@@ -512,7 +512,7 @@
             {
               "id": "30000005-0000-4000-8000-000000000008",
               "name": "due_date",
-              "value": "={{ $json.body?.due_date ?? $json.due_date ?? null }}",
+              "value": "={{ $json.body?.due_date ?? $json.due_date ?? '' }}",
               "type": "string"
             },
             {
