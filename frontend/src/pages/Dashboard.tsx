@@ -7,6 +7,8 @@ export function Dashboard() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null)
   const [recentMeetings, setRecentMeetings] = useState<Meeting[]>([])
   const [priorityActions, setPriorityActions] = useState<Action[]>([])
+  const [totalMeetings, setTotalMeetings] = useState(0)
+  const [inProgressActions, setInProgressActions] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -19,16 +21,19 @@ export function Dashboard() {
       setLoading(true)
       const apiClient = USE_MOCK_MODE ? mockApi : api
 
-      const [metricsRes, meetingsRes, actionsRes] = await Promise.all([
+      const [metricsRes, meetingsRes] = await Promise.all([
         apiClient.dashboard(),
         apiClient.meetings.list(),
-        apiClient.meetings.getActions?.('demo-meeting-001') || { items: [] },
       ])
+      const actionResponses = await Promise.all(
+        meetingsRes.items.map(meeting => apiClient.meetings.getActions(meeting.id)),
+      )
+      const allActions = actionResponses.flatMap(response => response.items)
 
       setMetrics(metricsRes)
       setRecentMeetings(meetingsRes.items.slice(0, 5))
-
-      const allActions = actionsRes.items || []
+      setTotalMeetings(meetingsRes.items.length)
+      setInProgressActions(allActions.filter(action => action.status === 'IN_PROGRESS').length)
       const priority = allActions
         .filter((a: Action) => a.status !== 'APPROVED')
         .sort((a: Action, b: Action) => {
@@ -69,9 +74,9 @@ export function Dashboard() {
   }
 
   const stats = [
-    { label: 'Réunions', value: metrics?.total_meetings ?? 0, icon: MeetingIcon, color: 'var(--color-primary)', bg: 'var(--color-primary-light)' },
+    { label: 'Réunions', value: totalMeetings, icon: MeetingIcon, color: 'var(--color-primary)', bg: 'var(--color-primary-light)' },
     { label: 'Actions totales', value: metrics?.total_actions ?? 0, icon: ActionsIcon, color: 'var(--color-info)', bg: 'var(--color-info-light)' },
-    { label: 'En cours', value: metrics?.in_progress ?? 0, icon: InProgressIcon, color: 'var(--color-primary)', bg: 'var(--color-primary-light)' },
+    { label: 'En cours', value: inProgressActions, icon: InProgressIcon, color: 'var(--color-primary)', bg: 'var(--color-primary-light)' },
     { label: 'Bloquées', value: metrics?.blocked ?? 0, icon: BlockedIcon, color: 'var(--color-danger)', bg: 'var(--color-danger-light)' },
     { label: 'En validation', value: metrics?.in_review ?? 0, icon: InReviewIcon, color: 'var(--color-warning)', bg: 'var(--color-warning-light)' },
     { label: 'Validées', value: metrics?.approved ?? 0, icon: ApprovedIcon, color: 'var(--color-success)', bg: 'var(--color-success-light)' },

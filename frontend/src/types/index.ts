@@ -47,9 +47,7 @@ export interface Meeting {
 }
 
 export interface DashboardMetrics {
-  total_meetings: number
   total_actions: number
-  in_progress: number
   blocked: number
   in_review: number
   approved: number

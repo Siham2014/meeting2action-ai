@@ -134,9 +134,7 @@ const mockHistory: HistoryEvent[] = [
 ]
 
 const mockDashboard: DashboardMetrics = {
-  total_meetings: 2,
   total_actions: 4,
-  in_progress: 1,
   blocked: 1,
   in_review: 1,
   approved: 1,
