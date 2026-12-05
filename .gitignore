@@ -1,0 +1,28 @@
+# Secret files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+**/credentials.json
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+# Frontend
+node_modules/
+dist/
+coverage/
+# Local db and test outputs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+# OS and IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Worktree-local OpenCode permissions
+opencode.json
