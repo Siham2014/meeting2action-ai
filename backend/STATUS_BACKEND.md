@@ -27,7 +27,10 @@ backend/
 ├── demo/
 │   ├── transcription_demo.txt   # transcription fictive 15 minutes
 │   └── seed_demo.py             # jeu de démo complet, idempotent
-├── scripts/verify_api.ps1   # vérification HTTP réelle (27 contrôles)
+├── scripts/
+│   ├── verify_api.ps1       # vérification HTTP réelle (27 contrôles)
+│   ├── check_db.py          # contrôle de la base SQLite réelle
+│   └── check_cors.py        # contrôle CORS réel (preflight + origines)
 ├── .env.example             # variables d'environnement documentées
 ├── requirements.txt         # fastapi, uvicorn, sqlalchemy, pydantic, httpx, pytest
 └── pytest.ini
@@ -58,6 +61,10 @@ python -m venv .venv
 
 # 5) Vérification HTTP réelle (27 contrôles) — dans un 2e terminal
 .\scripts\verify_api.ps1 -BaseUri http://127.0.0.1:8000
+
+# 6) Contrôles ciblés (serveur lancé pour CORS, base fermée sinon)
+.\.venv\Scripts\python.exe .\scripts\check_db.py
+.\.venv\Scripts\python.exe .\scripts\check_cors.py http://127.0.0.1:8000
 ```
 
 Copier `.env.example` vers `.env` est **facultatif** : le backend démarre sans lui.
@@ -230,7 +237,38 @@ Un LLM/JEV pourra être ajouté **plus tard en connecteur facultatif** via confi
 
 ---
 
-## 8. Journal
+## 8. Bilan d'intégration finale (2026-12-06)
+
+Contrôle des 9 points demandé pour l'intégration, exécuté sur `feature/backend`
+(aucune modification hors `backend/`, aucun merge, aucun push, aucun déploiement) :
+
+| # | Point | Vérification exécutée | Résultat |
+|---|---|---|---|
+| 1 | Routes FastAPI du contrat | `test_contract_compliance.py` (lit `docs/API_CONTRACT.md`) + dump OpenAPI | ✅ 14/14 routes du contrat + `GET /api/history` = 15 routes, aucune route non déclarée |
+| 2 | Persistance SQLite et modèles | `test_schema_sqlite.py` + `scripts/check_db.py` sur la base réelle | ✅ 4 tables, `integrity_check=ok`, `foreign_key_check` vide, `seq` unique, données de démo présentes (2 réunions, 8 propositions, 2 actions, 26 événements) |
+| 3 | Cycle métier et validation humaine | `test_action_lifecycle.py`, `test_acceptance_cycle.py`, `test_transition_matrix.py` (30 cas) | ✅ proposition → **approbation humaine** → tâche → réalisation → revue ; `409` sur toute transition hors graphe ; `APPROVED` terminal ; `request_changes` exige un commentaire |
+| 4 | Tests pytest | `.\.venv\Scripts\python.exe -m pytest` | ✅ **140 passed, 0 échec** (1 warning de dépréciation amont sans impact) |
+| 5 | Démarrage réel du serveur | uvicorn `app.main:app` sur le port 8010 | ✅ démarrage propre, `/docs` et `/openapi.json` servis, `n8n webhook disabled` journalisé |
+| 6 | Comportement de l'API en HTTP | `scripts/verify_api.ps1` | ✅ **27/27 contrôles** (CRUD, extraction, transitions, rôles, erreurs 400/403/404/409/422, UTF-8, horodatages UTC) |
+| 7 | CORS pour le front React | `scripts/check_cors.py` + `test_health.py` | ✅ preflight `OPTIONS` → 200, `access-control-allow-origin` = origine Vite, `X-Demo-Role` accepté en préflight, origine inconnue **refusée** (aucun wildcard) |
+| 8 | Événements n8n sans notification réelle | `test_events.py` + log du serveur | ✅ `N8N_WEBHOOK_URL` vide par défaut → **aucun appel réseau** ; payload conforme au contrat (`event_type` parmi les 4 autorisés) ; échec non bloquant ; aucun workflow activé |
+| 9 | Documentation et commandes | ce fichier `STATUS_BACKEND.md` | ✅ commandes de démarrage, résultats réels, limites connues et points d'intégration React/n8n documentés |
+
+**Échecs : aucun** sur les 9 points.
+
+### Reste pour l'intégration (hors périmètre backend)
+
+1. **Frontend** : pointer Vite sur l'URL du backend (`uvicorn … --port 8000`), conserver l'en-tête
+   `X-Demo-Role` par appel, lire les listes sous forme `{ "items": [...] }` et l'état des actions via
+   `GET /api/meetings/{id}/actions` (pas de `GET /api/actions/{id}`).
+2. **n8n** : importer le workflow sur `feature/n8n` (3b0ffd4) dans n8n Cloud/local, puis renseigner
+   `N8N_WEBHOOK_URL` en environnement de démonstration — **activation soumise à validation humaine** ;
+   tant que la variable est vide, zéro notification.
+3. **Production** : remplacer les rôles démo `X-Demo-Role` par une vraie authentification (voir limites 1 et 7).
+
+---
+
+## 9. Journal
 
 | Date | Agent | Action | Résultat vérifié |
 |---|---|---|---|
@@ -243,6 +281,7 @@ Un LLM/JEV pourra être ajouté **plus tard en connecteur facultatif** via confi
 | 2026-12-06 | OpenCode | Correction : événement d'historique orphelin après suppression d'une réunion (relation `Meeting.history` en cascade) | `test_deleting_a_meeting_cascades` vert |
 | 2026-12-06 | OpenCode | Relance uvicorn + `scripts/verify_api.ps1` | **27/27 contrôles HTTP OK** |
 | 2026-12-06 | OpenCode | Mise à jour `STATUS_BACKEND.md` + commit de revérification sur `feature/backend` | working tree propre après commit |
+| 2026-12-06 | OpenCode | Bilan d'intégration finale : 9 points (routes, SQLite, cycle, tests, serveur HTTP, CORS, n8n, doc) | 140 passed, 27/27 HTTP, 5/5 CORS, 0 échec — `scripts/check_db.py` et `check_cors.py` ajoutés |
 
 **Blocages rencontrés et corrigés :** insertions d'historique avant leurs entités (ordre des `INSERT` réglé par `flush`) ;
 `GET /api/meetings` renvoyait une liste au lieu de `{ "items": [...] }` ; `ConflictError`/`RoleError` sans signature propre ;
