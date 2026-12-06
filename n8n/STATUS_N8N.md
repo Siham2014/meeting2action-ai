@@ -74,3 +74,7 @@
    - `action.unknown` : HTTP `400` (`UNSUPPORTED_EVENT_TYPE`) attendu
    - `assignee` manquant : HTTP `400` (`MISSING_REQUIRED_FIELDS`) attendu
 3. **Nettoyage après tests :** désactiver/dépublier `M2A_ACTION_EVENT_DEMO`, documenter les résultats réels dans `n8n/STATUS_N8N.md`, puis tester `M2A_ACTION_REMINDER` (`04_reminder_batch.json` + cas HTTP `400`) avant de préparer l'intégration FastAPI.
+
+## Validation locale après intégration — 2026-12-06
+- `python .\n8n\scripts\validate_workflows.py` : **PASS**, les trois workflows (`M2A_ACTION_EVENT`, `M2A_ACTION_EVENT_DEMO`, `M2A_ACTION_REMINDER`), exemples et simulations positives/négatives sont validés.
+- Aucun workflow Cloud n'a été modifié, publié ou activé. `N8N_WEBHOOK_URL` est restée vide ; aucune notification réelle n'a été envoyée.

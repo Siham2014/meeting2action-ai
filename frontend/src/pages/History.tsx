@@ -205,10 +205,16 @@ export function History() {
 function HistoryEventItem({ event, isLast }: { event: HistoryEvent; isLast: boolean }) {
   const eventConfig: Record<string, { label: string; color: string; bg: string; icon: JSX.Element }> = {
     CREATED: { label: 'Créée', color: 'var(--color-primary)', bg: 'var(--color-primary-light)', icon: <CreatedIcon /> },
+    'action.created': { label: 'Créée', color: 'var(--color-primary)', bg: 'var(--color-primary-light)', icon: <CreatedIcon /> },
     STATUS_CHANGED: { label: 'Statut modifié', color: 'var(--color-info)', bg: 'var(--color-info-light)', icon: <StatusChangedIcon /> },
+    'action.status_changed': { label: 'Statut modifié', color: 'var(--color-info)', bg: 'var(--color-info-light)', icon: <StatusChangedIcon /> },
     SUBMITTED: { label: 'Soumise', color: 'var(--color-warning)', bg: 'var(--color-warning-light)', icon: <SubmittedIcon /> },
+    'action.submitted': { label: 'Soumise', color: 'var(--color-warning)', bg: 'var(--color-warning-light)', icon: <SubmittedIcon /> },
     APPROVED: { label: 'Validée', color: 'var(--color-success)', bg: 'var(--color-success-light)', icon: <ApprovedIcon /> },
+    'action.approved': { label: 'Validée', color: 'var(--color-success)', bg: 'var(--color-success-light)', icon: <ApprovedIcon /> },
     CHANGES_REQUESTED: { label: 'Correction demandée', color: 'var(--color-danger)', bg: 'var(--color-danger-light)', icon: <ChangesRequestedIcon /> },
+    'action.changes_requested': { label: 'Correction demandée', color: 'var(--color-danger)', bg: 'var(--color-danger-light)', icon: <ChangesRequestedIcon /> },
+    'action.blocked': { label: 'Bloquée', color: 'var(--color-danger)', bg: 'var(--color-danger-light)', icon: <DefaultIcon /> },
   }
 
   const config = eventConfig[event.event_type] || { label: event.event_type, color: 'var(--color-text-muted)', bg: 'var(--color-border)', icon: <DefaultIcon /> }

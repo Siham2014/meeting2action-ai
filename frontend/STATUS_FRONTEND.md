@@ -29,3 +29,10 @@ Le frontend est **prêt à commencer l'intégration FastAPI au niveau du contrat
 - `npm run build` : **PASS**.
 - Tests Chromium/Playwright : **7/7 PASS** — quatre propositions pour le formulaire d'exemple, réextraction stable sans doublons, fixture Alpha, action de la réunion hebdomadaire, aucune fausse proposition pour un texte arbitraire proche, aucune erreur runtime ou console.
 - Le défaut mock relevé au bilan précédent est résolu. L'intégration réelle avec FastAPI, CORS et la persistance restent non vérifiées en l'absence du backend.
+
+## Intégration réelle React + FastAPI — 2026-12-06
+- Vite exécuté sur `http://127.0.0.1:5173` avec `VITE_API_BASE_URL=http://localhost:8000/api`, `VITE_USE_MOCK=false` et `VITE_DEMO_ROLE=organizer`. Le client envoie `X-Demo-Role`; le preflight navigateur/CORS est accepté.
+- Chromium réel a parcouru import de la réunion de démonstration, extraction réelle de 4 propositions, approbation avec attribution, transition `TODO → IN_PROGRESS`, soumission `IN_REVIEW` et approbation finale `APPROVED`. Les requêtes API ont répondu 200, le rendu principal était visible et aucune erreur console/runtime n'a été observée.
+- Défaut constaté puis corrigé : la transcription du bouton « Charger exemple » différait de `backend/demo/transcription_demo.txt` et produisait des titres incorrects. Les deux modes utilisent maintenant la fixture canonique et les propositions mock reflètent les propositions API.
+- La page Historique mappe les événements backend (`action.created`, `action.status_changed`, `action.submitted`, `action.changes_requested`, `action.approved`) vers les libellés français ; vérification Chromium des six événements.
+- `npm run build` : **PASS**. `scripts/test_integration.ps1 -RunLiveApi` : **PASS, code de sortie 0**. Chromium/Playwright était disponible pour ce test réel ; les anciens tests mock `7/7` restent historiques.

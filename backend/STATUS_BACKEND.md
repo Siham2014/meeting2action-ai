@@ -288,5 +288,4 @@ Contrôle des 9 points demandé pour l'intégration, exécuté sur `feature/back
 encodage console du script de seed (UTF-8 reconfiguré) ; décodage Latin-1 de PowerShell 5.1 sur les réponses JSON (UTF-8 explicite) ;
 événements d'historique orphelins après suppression d'une réunion (cascade `Meeting.history`, 2026-12-06).
 
-**Prochain pas (hors périmètre backend) :** intégration par Copilot — brancher le frontend sur ce contrat, puis importer le
-workflow n8n (après validation humaine) avec `N8N_WEBHOOK_URL` renseigné en environnement de démonstration.
+**Intégration Copilot locale (2026-12-06) :** frontend React connecté et validé sur FastAPI ; `pytest` 140 passed, vérifications HTTP 27/27, CORS 5/5 et scénario Chromium terminé. Les codes négatifs vérifiés sont 400, 403, 404, 409 et 422. `GET /health` n'est pas une route contractuelle ; tous les contrôles utilisent `GET /api/health`. n8n reste désactivé et aucune URL distante n'est configurée.

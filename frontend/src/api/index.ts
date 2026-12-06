@@ -2,48 +2,36 @@ import type { Meeting, Proposal, Action, HistoryEvent, DashboardMetrics, Meeting
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+const DEMO_ROLE = import.meta.env.VITE_DEMO_ROLE || 'organizer'
 
 const mockDelay = (ms: number = 300) => new Promise(resolve => setTimeout(resolve, ms))
 
 export const SAMPLE_MEETING: MeetingImportRequest = {
-  title: 'Réunion projet Alpha - Lancement (15 min)',
-  participants: ['Sara (Chef de projet)', 'Youssef (Développeur)', 'Amine (Designer)'],
-  transcript: `Bonjour à tous, merci d'être là pour le lancement du projet Alpha. Nous avons 15 minutes pour caler les bases.
+  title: "Réunion de pilotage - module d'innovation numérique (15 min)",
+  participants: ['Sara', 'Youssef', 'Amine'],
+  transcript: `Réunion de pilotage — module d'innovation numérique
+5 décembre 2026, 10:00 — durée 15 minutes
+Participants : Sara, Youssef, Amine
 
-Sara : Je propose qu'on commence par finaliser les maquettes d'ici vendredi prochain. C'est notre priorité absolue pour la démo client.
+Amine rappelle le calendrier de la démonstration finale et ouvre la discussion.
 
-Youssef : D'accord, je peux m'occuper de la maquette de la page d'accueil. Je la livre jeudi soir.
+Sara finalise les maquettes pour le 9 décembre 2026.
 
-Amine : Et moi je prends la maquette du dashboard utilisateur. Pareil, jeudi soir.
+Youssef envisage de rédiger les tests du module de validation.
 
-Sara : Parfait. Pour l'API, Youssef, tu peux regarder l'intégration avec le backend ? Il faut que les endpoints soient prêts pour la semaine prochaine.
+Il faudra vérifier les accès à l'espace de démonstration : la responsabilité est ambiguë.
 
-Youssef : Oui, je m'en charge. Je pense que j'aurai besoin de deux semaines pour l'authentification et les premiers endpoints.
+Nous reportons la démonstration interne à une date ultérieure.
 
-Amine : Attention, il y a une ambiguïté sur les endpoints d'authentification. Le backend utilise-t-il JWT ou sessions ?
-
-Sara : Noté, on clarifiera ça demain avec l'équipe backend. Je crée une action pour ça.
-
-Sara : Autre point : la revue de code. Amine, tu peux mettre en place les guidelines ?
-
-Amine : OK, je prépare un doc pour vendredi.
-
-Sara : Prochaine réunion dans 15 jours pour le point d'étape. Bonne semaine à tous !`,
+Les participants prennent note du compte rendu et remercient l'équipe.`,
 }
 
 const mockMeetings: Meeting[] = [
   {
     id: 'demo-meeting-001',
-    title: 'Réunion projet Alpha - Lancement',
-    transcript: `Bonjour à tous, merci d'être là pour le lancement du projet Alpha.
-Sara : Je propose qu'on commence par finaliser les maquettes d'ici vendredi prochain.
-Youssef : D'accord, je peux m'occuper de la maquette de la page d'accueil.
-Amine : Et moi je prends la maquette du dashboard utilisateur.
-Sara : Parfait. Pour l'API, Youssef, tu peux regarder l'intégration avec le backend ?
-Youssef : Oui, je m'en charge. Je pense que j'aurai besoin de deux semaines.
-Amine : Attention, il y a une ambiguïté sur les endpoints d'authentification.
-Sara : Noté, on clarifiera ça demain. Prochaine réunion dans 15 jours.`,
-    participants: ['Sara', 'Youssef', 'Amine'],
+    title: SAMPLE_MEETING.title,
+    transcript: SAMPLE_MEETING.transcript,
+    participants: [...SAMPLE_MEETING.participants],
     created_at: '2026-12-01T10:00:00Z',
   },
   {
@@ -63,41 +51,36 @@ const mockProposals: Proposal[] = [
   {
     id: 'prop-001',
     meeting_id: 'demo-meeting-001',
-    text: 'Finaliser les maquettes du projet Alpha',
-    source_quote: 'Je propose qu\'on commence par finaliser les maquettes d\'ici vendredi prochain.',
+    text: 'Finaliser les maquettes pour le 9 décembre 2026',
+    source_quote: 'Sara finalise les maquettes pour le 9 décembre 2026.',
     assignee: 'Sara',
-    due_date: '2026-12-06',
+    due_date: '2026-12-09',
     needs_clarification: false,
     status: 'PROPOSED',
   },
   {
     id: 'prop-002',
     meeting_id: 'demo-meeting-001',
-    text: 'Créer la maquette de la page d\'accueil',
-    source_quote: 'Je peux m\'occuper de la maquette de la page d\'accueil.',
+    text: 'Envisager de rédiger les tests du module de validation',
+    source_quote: 'Youssef envisage de rédiger les tests du module de validation.',
     assignee: 'Youssef',
-    due_date: '2026-12-06',
-    needs_clarification: false,
+    needs_clarification: true,
     status: 'PROPOSED',
   },
   {
     id: 'prop-003',
     meeting_id: 'demo-meeting-001',
-    text: 'Créer la maquette du dashboard utilisateur',
-    source_quote: 'Et moi je prends la maquette du dashboard utilisateur.',
-    assignee: 'Amine',
-    due_date: '2026-12-06',
-    needs_clarification: false,
+    text: "Vérifier les accès à l'espace de démonstration",
+    source_quote: "Il faudra vérifier les accès à l'espace de démonstration : la responsabilité est ambiguë.",
+    needs_clarification: true,
     status: 'PROPOSED',
   },
   {
     id: 'prop-004',
     meeting_id: 'demo-meeting-001',
-    text: 'Intégrer l\'API backend (authentification)',
-    source_quote: 'Youssef, tu peux regarder l\'intégration avec le backend ?',
-    assignee: 'Youssef',
-    due_date: '2026-12-15',
-    needs_clarification: true,
+    text: 'Reporter la démonstration interne à une date ultérieure',
+    source_quote: 'Nous reportons la démonstration interne à une date ultérieure.',
+    needs_clarification: false,
     status: 'PROPOSED',
   },
 ]
@@ -126,9 +109,9 @@ const mockActions: Action[] = [
     id: 'action-001',
     meeting_id: 'demo-meeting-001',
     proposal_id: 'prop-001',
-    title: 'Finaliser les maquettes du projet Alpha',
+    title: 'Finaliser les maquettes pour le 9 décembre 2026',
     assignee: 'Sara',
-    due_date: '2026-12-06',
+    due_date: '2026-12-09',
     status: 'APPROVED',
     proof_link: 'https://figma.com/mockups/alpha',
     updated_at: '2026-12-05T10:00:00Z',
@@ -137,7 +120,7 @@ const mockActions: Action[] = [
     id: 'action-002',
     meeting_id: 'demo-meeting-001',
     proposal_id: 'prop-002',
-    title: 'Créer la maquette de la page d\'accueil',
+    title: 'Envisager de rédiger les tests du module de validation',
     assignee: 'Youssef',
     due_date: '2026-12-06',
     status: 'IN_PROGRESS',
@@ -147,7 +130,7 @@ const mockActions: Action[] = [
     id: 'action-003',
     meeting_id: 'demo-meeting-001',
     proposal_id: 'prop-003',
-    title: 'Créer la maquette du dashboard utilisateur',
+    title: "Vérifier les accès à l'espace de démonstration",
     assignee: 'Amine',
     due_date: '2026-12-06',
     status: 'IN_REVIEW',
@@ -158,7 +141,7 @@ const mockActions: Action[] = [
     id: 'action-004',
     meeting_id: 'demo-meeting-001',
     proposal_id: 'prop-004',
-    title: 'Intégrer l\'API backend (authentification)',
+    title: 'Reporter la démonstration interne à une date ultérieure',
     assignee: 'Youssef',
     due_date: '2026-12-15',
     status: 'BLOCKED',
@@ -192,12 +175,13 @@ async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> 
     throw new Error('MOCK_MODE')
   }
 
+  const headers = new Headers(options?.headers)
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  if (!headers.has('X-Demo-Role')) headers.set('X-Demo-Role', DEMO_ROLE)
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
     ...options,
+    headers,
   })
 
   if (!response.ok) {
