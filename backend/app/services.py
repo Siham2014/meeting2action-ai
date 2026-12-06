@@ -7,7 +7,10 @@ motif) et, le cas échéant, publié vers n8n **après** le commit — jamais un
 
 from __future__ import annotations
 
-from . import events, extraction
+from datetime import date
+
+from . import events, extraction, llm_extraction
+from .config import settings
 from .enums import ActionStatus, EventType, ProposalStatus, ReviewDecision
 from .errors import ConflictError, DomainError
 from .models import Action, HistoryEvent, Meeting, Proposal, new_id, utcnow
@@ -95,21 +98,46 @@ def create_meeting(session, payload: MeetingCreate) -> Meeting:
 
 
 def extract_proposals(session, meeting: Meeting) -> list[Proposal]:
-    """Extraction déterministe ; idempotente (retourne l'existant)."""
+    """Extraction de propositions ; idempotente (retourne l'existant).
+
+    Le mode est sélectionné par ``settings.extraction_mode`` :
+    - ``rules`` : moteur déterministe hors ligne (inchangé) ;
+    - ``llm``   : fournisseur LLM configurable (Ollama par défaut).
+
+    En cas d'erreur de configuration/connexion du fournisseur LLM, une
+    exception est levée : aucune proposition n'est créée et aucune liste
+    vide ne masque la panne.
+    """
     if meeting.proposals:
         return list(meeting.proposals)
 
-    extracted = extraction.extract_actions(meeting.transcript, meeting.participants)
+    if settings.extraction_mode == "llm":
+        extracted = llm_extraction.extract_with_provider(
+            meeting.transcript, meeting.participants
+        )
+    else:
+        extracted = extraction.extract_actions(meeting.transcript, meeting.participants)
+
     created: list[Proposal] = []
     for position, item in enumerate(extracted, start=1):
+        due = item.due_date
+        if isinstance(due, str):
+            due = date.fromisoformat(due)
+
+        assignee = item.assignee
+        if assignee is not None and meeting.participants and assignee not in meeting.participants:
+            # Aucun responsable inventé : le nom doit figurer parmi les
+            # participants déclarés de la réunion.
+            assignee = None
+
         proposal = Proposal(
             id=new_id(),
             meeting_id=meeting.id,
             position=position,
             text=item.text,
             source_quote=item.source_quote,
-            assignee=item.assignee,
-            due_date=item.due_date,
+            assignee=assignee,
+            due_date=due,
             needs_clarification=item.needs_clarification,
             status=ProposalStatus.PROPOSED.value,
             created_at=utcnow(),
@@ -122,7 +150,11 @@ def extract_proposals(session, meeting: Meeting) -> list[Proposal]:
             event_type=EventType.PROPOSAL_CREATED,
             proposal=proposal,
             new_status=ProposalStatus.PROPOSED.value,
-            comment="deterministic extraction from transcript",
+            comment=(
+                "llm extraction from transcript"
+                if settings.extraction_mode == "llm"
+                else "deterministic extraction from transcript"
+            ),
         )
         created.append(proposal)
 

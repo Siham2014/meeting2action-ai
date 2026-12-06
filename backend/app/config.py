@@ -70,5 +70,30 @@ class Settings:
         # production (voir ``app/roles.py``).
         self.demo_default_role = os.environ.get("DEMO_DEFAULT_ROLE", "organizer").strip() or "organizer"
 
+        # --- Extraction LLM (facultatif) ----------------------------------
+        # EXTRACTION_MODE : "rules" (défaut, hors ligne, aucune clé requise)
+        #                 : "llm"  (nécessite un fournisseur configuré).
+        self.extraction_mode = os.environ.get("EXTRACTION_MODE", "rules").strip().lower()
+
+        # Fournisseur LLM : "stub" (défaut, aucun appel réseau) ou "ollama".
+        self.llm_provider = os.environ.get("LLM_PROVIDER", "stub").strip().lower()
+
+        # Modèle Ollama (référence : qwen2.5:7b-instruct).
+        # Aucun téléchargement automatique : le modèle doit être présent
+        # sur l'instance Ollama cible (ex. ``ollama pull qwen2.5:7b-instruct``).
+        self.llm_model = os.environ.get("LLM_MODEL", "qwen2.5:7b-instruct").strip()
+
+        # URL de l'instance Ollama locale (défaut : http://localhost:11434).
+        self.llm_base_url = os.environ.get("LLM_BASE_URL", "http://localhost:11434").strip().rstrip("/")
+
+        # Clé API optionnelle (Ollama local n'en nécessite généralement pas).
+        self.llm_api_key = os.environ.get("LLM_API_KEY", "").strip() or None
+
+        # Timeout des appels Ollama (secondes).
+        try:
+            self.llm_timeout_seconds = float(os.environ.get("LLM_TIMEOUT_SECONDS", "30"))
+        except ValueError:
+            self.llm_timeout_seconds = 30.0
+
 
 settings = Settings()

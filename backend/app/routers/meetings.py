@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import services
+from .. import llm_extraction, services
 from ..database import get_session
 from ..deps import get_meeting
+from ..errors import DomainError
 from ..models import Action, Meeting
 from ..roles import READ_DEPENDENCY, REVIEW_DEPENDENCY
 from ..schemas import (
@@ -91,7 +92,10 @@ def extract(
     meeting: Meeting = Depends(get_meeting),
     session: Session = Depends(get_session),
 ) -> ExtractOut:
-    proposals = services.extract_proposals(session, meeting)
+    try:
+        proposals = services.extract_proposals(session, meeting)
+    except llm_extraction.LLMProviderError as exc:
+        raise DomainError(502, f"Échec de l'extraction LLM: {exc}")
     return ExtractOut(proposals=[ProposalOut.model_validate(p) for p in proposals])
 
 
