@@ -40,6 +40,15 @@ class Meeting(Base):
         cascade="all, delete-orphan",
         order_by="Action.created_at",
     )
+    # Journal de la réunion (événements sans action/proposition) : supprimé en
+    # cascade avec la réunion, comme les événements liés à une action/proposition
+    # (ceux-ci le sont aussi par les clés étrangères SQLite).
+    history: Mapped[list[HistoryEvent]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="HistoryEvent.seq",
+        primaryjoin="Meeting.id == HistoryEvent.meeting_id",
+        foreign_keys="HistoryEvent.meeting_id",
+    )
 
 
 class Proposal(Base):

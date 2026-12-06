@@ -1,6 +1,6 @@
 # STATUS_BACKEND — MEETING2ACTION AI (agent OpenCode, branche `feature/backend`)
 
-**Date :** 2026-12-05 · **Périmètre :** uniquement `backend/` · **État :** livré et vérifié (tests verts + API testée en réel).
+**Date :** 2026-12-06 · **Périmètre :** uniquement `backend/` · **État :** livré, revérifié et corrigé (140 tests verts + API testée en réel le 2026-12-06).
 
 ---
 
@@ -23,7 +23,7 @@ backend/
 │   ├── errors.py            # handlers HTTP → {"detail": "..."}
 │   ├── deps.py              # chargement entité ou 404
 │   └── routers/             # health, meetings, proposals, actions, dashboard
-├── tests/                   # 82 tests pytest (10 fichiers)
+├── tests/                   # 140 tests pytest (13 fichiers + helpers/conftest)
 ├── demo/
 │   ├── transcription_demo.txt   # transcription fictive 15 minutes
 │   └── seed_demo.py             # jeu de démo complet, idempotent
@@ -66,11 +66,11 @@ Copier `.env.example` vers `.env` est **facultatif** : le backend démarre sans 
 
 ## 3. Résultats réellement exécutés
 
-### 3.1 Tests pytest — `82 passed` (aucun échec)
+### 3.1 Tests pytest — `140 passed` (aucun échec, relevé du 2026-12-06)
 
 | Fichier | Tests | Couvre |
 |---|---:|---|
-| `test_health.py` | 5 | `/api/health`, `/docs`, OpenAPI (13 routes contrat), CORS, 404 |
+| `test_health.py` | 5 | `/api/health`, `/docs`, OpenAPI (14 routes), CORS (origine acceptée/refusée), 404 |
 | `test_meetings.py` | 7 | création, normalisation participants, listing, détail, 404, viewer |
 | `test_extraction.py` | 11 | 4 propositions, extraits sources, aucun responsable/échéance inventé, ambiguïtés, idempotence, déterminisme |
 | `test_proposals.py` | 16 | édition, approbation → action `TODO`, rejet motivé, 409 (double approbation, rejet après approbation…), 403 |
@@ -80,12 +80,15 @@ Copier `.env.example` vers `.env` est **facultatif** : le backend démarre sans 
 | `test_roles.py` | 8 | organizer/collaborator/viewer, défaut, en-tête, 400 rôle inconnu |
 | `test_events.py` | 7 | désactivé par défaut, forme du payload, types autorisés, panne n8n non bloquante |
 | `test_acceptance_cycle.py` | 2 | **critère d'acceptation : cycle complet proposition → validation → tâche → réalisation → validation finale** |
-| **Total** | **82** | |
+| `test_contract_compliance.py` | 19 | **conformité au contrat lue depuis `docs/API_CONTRACT.md`** : 14 routes présentes, aucune route non déclarée, champs des modèles partagés, énumérations, corps de requête, `{"status":"ok"}` |
+| `test_schema_sqlite.py` | 8 | **schéma SQLite réel** : tables/colonnes, PK, FK, NOT NULL, index, `integrity_check`, suppression en cascade |
+| `test_transition_matrix.py` | 31 | **matrice exhaustive 5 statuts × 6 opérations = 30 cas** : 7 transitions autorisées (200 + statut attendu), 23 refusées (409 + détail + état inchangé) |
+| **Total** | **140** | |
 
-Commande réelle : `.\.venv\Scripts\python.exe -m pytest` → `82 passed, 1 warning in 21.11s`.
+Commande réelle : `.\.venv\Scripts\python.exe -m pytest` → `140 passed, 1 warning in 22.53s`.
 Le warning est une dépréciation amont (`starlette.testclient` suggère `httpx2`) : sans impact.
 
-### 3.2 API réelle (uvicorn + `scripts/verify_api.ps1`) — **27/27 OK**
+### 3.2 API réelle (uvicorn + `scripts/verify_api.ps1`) — **27/27 OK** (relancé le 2026-12-06)
 
 ```
 [OK] GET /api/health, /docs, /openapi.json (14 routes dont /api/history)
@@ -121,6 +124,28 @@ RESULTAT: toutes les verifications HTTP sont OK
 --- relance ---  « Jeu de démonstration déjà présent — rien à faire. » (idempotent)
 ```
 
+### 3.4 Revérification du 2026-12-06 (contrôle croisé contrat / schéma / transitions)
+
+**Contrôle croisé contrat ↔ OpenAPI** (`tests/test_contract_compliance.py`, 19 tests) : le fichier
+`docs/API_CONTRACT.md` est lu pendant les tests — les 14 routes y sont toutes implémentées, aucune route
+`/api/*` non déclarée n'existe (hors `GET /api/history`, addition assumée), les champs de `Proposal`,
+`Action` et `HistoryEvent`, les énumérations (résolution des `$ref` OpenAPI) et tous les corps de requête
+du contrat sont vérifiés.
+
+**Schéma SQLite réel** (`tests/test_schema_sqlite.py`, 8 tests) : 4 tables, colonnes et types, clés
+primaires (`history_events.seq` pour l'ordre), 5 clés étrangères, contraintes `NOT NULL` (aucun
+responsable/échéance obligatoire inventé), index de lookup, `PRAGMA integrity_check = ok`,
+`foreign_key_check` vide.
+
+**Matrice de transitions exhaustive** (`tests/test_transition_matrix.py`, 31 tests) : les 30 combinaisons
+état × opération sont testées — 7 autorisées vérifient le statut final, 23 refusées vérifient le `409`,
+son détail et le fait que l'état soit **strictement inchangé**.
+
+**Erreur réelle trouvée et corrigée :** supprimer une réunion laissait un événement d'historique orphelin
+(`meeting_created`, qui ne porte ni `action_id` ni `proposal_id`) : `history_events.meeting_id` n'a pas de
+clé étrangère en base. Corrigé côté ORM dans `app/models.py` par la relation
+`Meeting.history` (`cascade="all, delete-orphan"`) ; le test `test_deleting_a_meeting_cascades` le verrouille.
+
 ---
 
 ## 4. Contrat API couvert
@@ -140,6 +165,22 @@ RESULTAT: toutes les verifications HTTP sont OK
 
 Erreurs : `403` (droits), `404` / `409` / `422` avec `{ "detail": "…" }`, `500` journalisé.
 Dates : échéances en `YYYY-MM-DD`, horodatages ISO 8601 **UTC** (`…Z`), jamais d'heure locale naïve.
+
+### 4.1 Points d'intégration React
+
+- **CORS** : origines lues dans `CORS_ORIGINS` (aucun wildcard) ; le preflight `OPTIONS` est géré par FastAPI — testé (`test_health.py`).
+- **Listes** : `GET /api/meetings`, `GET /api/meetings/{id}/actions`, `GET /api/actions/{id}/history`, `GET /api/history` renvoient tous `{ "items": [...] }` (jamais un tableau brut).
+- **Pas de `GET /api/actions/{id}`** : l'état courant d'une action se lit via `GET /api/meetings/{id}/actions` (voir limite 6).
+- **Rôles démo** : en-tête `X-Demo-Role: organizer | collaborator | viewer` sur chaque appel (défaut `organizer`) ; rôle inconnu → `400`, rôle insuffisant → `403`.
+- **Dates** : échéances `YYYY-MM-DD` (à traiter comme une date locale), horodatages ISO 8601 terminés par `Z` (déjà UTC — ne pas re-localiser).
+- **Erreurs** : lire `detail` de la réponse ; `409` = transition interdite (ne pas réessayer), `422` = champ invalide (dont `request_changes` sans commentaire), `404` = ressource inconnue.
+
+### 4.2 Points d'intégration n8n
+
+- `N8N_WEBHOOK_URL` **vide par défaut** : aucun appel réseau tant qu'elle n'est pas renseignée ; aucune clé nécessaire pour la démo.
+- Payload conforme au contrat : `event_id` (UUID), `event_type` ∈ `action.created | action.submitted | action.approved | action.blocked`, `occurred_at` (UTC `…Z`), `meeting_id`, `action_id`, `title`, `assignee`, `due_date` (`events.build_payload`).
+- Émission **asynchrone et jamais bloquante** : fil détaché, timeout 2 s, échec journalisé en `WARNING` (`test_events.py`).
+- L'import du workflow dans `n8n/workflows/` et l'activation du webhook restent soumis à validation humaine — **aucun déploiement distant effectué**.
 
 ---
 
@@ -198,10 +239,15 @@ Un LLM/JEV pourra être ajouté **plus tard en connecteur facultatif** via confi
 | 2026-12-05 | OpenCode | Lancement uvicorn + `scripts/verify_api.ps1` | **27/27 contrôles HTTP OK** |
 | 2026-12-05 | OpenCode | `demo/seed_demo.py` exécuté puis relancé | cycle complet + idempotence OK |
 | 2026-12-05 | OpenCode | Commit `backend/` uniquement | `feat(backend): add meeting action lifecycle API` |
+| 2026-12-06 | OpenCode | Revérification : conformité au contrat, schéma SQLite, matrice exhaustive des transitions (3 fichiers, 58 tests ajoutés) | `pytest` → **140 passed** |
+| 2026-12-06 | OpenCode | Correction : événement d'historique orphelin après suppression d'une réunion (relation `Meeting.history` en cascade) | `test_deleting_a_meeting_cascades` vert |
+| 2026-12-06 | OpenCode | Relance uvicorn + `scripts/verify_api.ps1` | **27/27 contrôles HTTP OK** |
+| 2026-12-06 | OpenCode | Mise à jour `STATUS_BACKEND.md` + commit de revérification sur `feature/backend` | working tree propre après commit |
 
 **Blocages rencontrés et corrigés :** insertions d'historique avant leurs entités (ordre des `INSERT` réglé par `flush`) ;
 `GET /api/meetings` renvoyait une liste au lieu de `{ "items": [...] }` ; `ConflictError`/`RoleError` sans signature propre ;
-encodage console du script de seed (UTF-8 reconfiguré) ; décodage Latin-1 de PowerShell 5.1 sur les réponses JSON (UTF-8 explicite).
+encodage console du script de seed (UTF-8 reconfiguré) ; décodage Latin-1 de PowerShell 5.1 sur les réponses JSON (UTF-8 explicite) ;
+événements d'historique orphelins après suppression d'une réunion (cascade `Meeting.history`, 2026-12-06).
 
 **Prochain pas (hors périmètre backend) :** intégration par Copilot — brancher le frontend sur ce contrat, puis importer le
 workflow n8n (après validation humaine) avec `N8N_WEBHOOK_URL` renseigné en environnement de démonstration.
