@@ -10,11 +10,16 @@ Aucune donnée réelle n'est utilisée (Sara, Youssef, Amine sont fictifs).
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
+
+# The demo seed must never target the application database or send n8n events.
+os.environ["DATABASE_URL"] = f"sqlite:///{(BACKEND_DIR / 'data' / 'meeting2action-demo.db').as_posix()}"
+os.environ["N8N_WEBHOOK_URL"] = ""
 
 # Console Windows : afficher UTF-8 (accents, flèches) sans erreur d'encodage.
 for _stream in (sys.stdout, sys.stderr):

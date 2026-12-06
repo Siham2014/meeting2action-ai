@@ -51,7 +51,7 @@ class Settings:
         self.version = "0.1.0"
 
         # Base SQLite locale (aucune base externe requise).
-        default_db = f"sqlite:///{(BACKEND_DIR / 'data' / 'meeting2action.db').as_posix()}"
+        default_db = f"sqlite:///{(BACKEND_DIR / 'data' / 'meeting2action-app.db').as_posix()}"
         self.database_url = os.environ.get("DATABASE_URL", default_db)
 
         # CORS : origines explicites, jamais de wildcard en production.

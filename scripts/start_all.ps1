@@ -12,6 +12,8 @@
 param(
     [int]$BackendPort = 8000,
     [int]$FrontendPort = 5173,
+    [ValidateSet("application", "demo")]
+    [string]$DataProfile = "application",
     [switch]$UseMock,
     [switch]$SeedDemo,
     [switch]$BackendOnly,
@@ -50,6 +52,16 @@ try {
         $py = Resolve-BackendPython
         Write-Host "[Backend] Python : $py" -ForegroundColor Cyan
 
+        if ($SeedDemo -and $DataProfile -ne "demo") {
+            throw "-SeedDemo nécessite -DataProfile demo pour ne pas écrire dans la base application."
+        }
+
+        $databaseName = if ($DataProfile -eq "demo") { "meeting2action-demo.db" } else { "meeting2action-app.db" }
+        $databasePath = (Join-Path $BackendDir ("data\" + $databaseName)).Replace("\", "/")
+        $env:DATABASE_URL = "sqlite:///$databasePath"
+        $env:N8N_WEBHOOK_URL = ""
+        Write-Host "[Backend] Profil SQLite: $DataProfile ($databaseName)" -ForegroundColor Cyan
+
         if ($SeedDemo) {
             Write-Host "[Backend] Initialisation du jeu de demo (seed_demo.py)..." -ForegroundColor Yellow
             Push-Location $BackendDir
@@ -63,7 +75,6 @@ try {
 
         $corsValue = "http://localhost:$FrontendPort,http://127.0.0.1:$FrontendPort,http://localhost:5173,http://127.0.0.1:5173"
         $env:CORS_ORIGINS = $corsValue
-        $env:N8N_WEBHOOK_URL = ""
         if (-not [string]::IsNullOrWhiteSpace($N8nWebhookUrl)) {
             $env:N8N_WEBHOOK_URL = $N8nWebhookUrl
             Write-Host "[Backend] N8N_WEBHOOK_URL configure (simulation n8n)." -ForegroundColor Yellow

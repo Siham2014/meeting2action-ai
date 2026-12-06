@@ -3,11 +3,17 @@
 # comme de l'ANSI, ce qui corromprait les litteraux non ASCII.
 #
 # Usage :
-#   .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8010
-#   .\scripts\verify_api.ps1 -BaseUri http://127.0.0.1:8010
+#   .\scripts\verify_api_isolated.ps1
+#   Une cible partagée est possible uniquement avec -BaseUri et -AllowWritesToTarget.
 param(
-    [string]$BaseUri = "http://127.0.0.1:8010"
+    [string]$BaseUri = "",
+    [switch]$AllowWritesToTarget
 )
+
+if ([string]::IsNullOrWhiteSpace($BaseUri) -or -not $AllowWritesToTarget) {
+    throw "Ce contrôle crée des données. Utilisez scripts\verify_api_isolated.ps1 ; une cible partagée exige -BaseUri et -AllowWritesToTarget."
+}
+
 $base = $BaseUri
 $backend = Split-Path $PSScriptRoot -Parent
 $script:failures = 0

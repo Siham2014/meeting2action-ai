@@ -8,7 +8,9 @@
       1. Valide les workflows n8n hors ligne (validate_workflows.py).
       2. Execute la suite pytest du backend (backend/tests).
       3. Verifie le build production du frontend (tsc -b && vite build).
-      4. Si -RunLiveApi est passe (ou -BackendUri fourni), teste en HTTP reel :
+      4. Si -RunLiveApi est passe, teste en HTTP reel contre un backend temporaire
+         utilisant sa propre base SQLite sous %TEMP%.
+         Un -BackendUri fourni est refuse sans -AllowWritesToTarget.
          - /api/health et /openapi.json
          - Preflight CORS pour http://localhost:3000 et http://localhost:5173
          - Parcours complet : meeting -> extract -> patch -> approve -> status -> submit -> review -> history -> dashboard
@@ -19,6 +21,7 @@
 param(
     [switch]$RunLiveApi,
     [string]$BackendUri = "",
+    [switch]$AllowWritesToTarget,
     [int]$TempPort = 8015,
     [switch]$SkipPytest,
     [switch]$SkipFrontendBuild,
@@ -29,6 +32,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+if (-not [string]::IsNullOrWhiteSpace($BackendUri) -and -not $AllowWritesToTarget) {
+    throw "Le parcours API écrit des données. Pour cibler un backend partagé, ajoutez explicitement -AllowWritesToTarget."
+}
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent $ScriptDir
@@ -116,12 +123,16 @@ if ($RunLiveApi -or -not [string]::IsNullOrWhiteSpace($BackendUri)) {
     $tempProc = $null
     $tempDb = $null
     $targetUri = $BackendUri
+    $previousDatabaseUrl = $env:DATABASE_URL
+    $previousCorsOrigins = $env:CORS_ORIGINS
+    $previousN8nWebhookUrl = $env:N8N_WEBHOOK_URL
 
     try {
         if ([string]::IsNullOrWhiteSpace($targetUri)) {
             $tempDb = Join-Path ([System.IO.Path]::GetTempPath()) ("m2a_int_" + [Guid]::NewGuid().ToString("N") + ".db")
             $env:DATABASE_URL = "sqlite:///" + ($tempDb -replace "\\", "/")
             $env:CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+            $env:N8N_WEBHOOK_URL = ""
             $targetUri = "http://127.0.0.1:$TempPort"
 
             $tempProc = Start-Process -FilePath $py `
@@ -215,6 +226,9 @@ if ($RunLiveApi -or -not [string]::IsNullOrWhiteSpace($BackendUri)) {
         if ($null -ne $tempDb -and (Test-Path $tempDb)) {
             Write-Host "[INFO] Base SQLite de test conservee : $tempDb" -ForegroundColor DarkGray
         }
+        if ($null -eq $previousDatabaseUrl) { Remove-Item Env:\DATABASE_URL -ErrorAction SilentlyContinue } else { $env:DATABASE_URL = $previousDatabaseUrl }
+        if ($null -eq $previousCorsOrigins) { Remove-Item Env:\CORS_ORIGINS -ErrorAction SilentlyContinue } else { $env:CORS_ORIGINS = $previousCorsOrigins }
+        if ($null -eq $previousN8nWebhookUrl) { Remove-Item Env:\N8N_WEBHOOK_URL -ErrorAction SilentlyContinue } else { $env:N8N_WEBHOOK_URL = $previousN8nWebhookUrl }
     }
 }
 

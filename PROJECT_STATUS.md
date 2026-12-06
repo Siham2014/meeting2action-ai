@@ -72,7 +72,7 @@ Compatibilité vérifiée entre `docs/API_CONTRACT.md`, `backend/app/`, `fronten
 ## 5. Vérifications finales d'intégration locale
 
 - `.\scripts\test_integration.ps1 -RunLiveApi` : **PASS, code de sortie 0** ; validateur n8n, 140 tests pytest, build Vite, health check, preflight CORS pour `:3000` et `:5173`, extraction, approbation, cycle `TODO → IN_PROGRESS → IN_REVIEW → APPROVED`, historique et tableau de bord. La base temporaire est conservée.
-- `backend\scripts\verify_api.ps1 -BaseUri http://127.0.0.1:8000` : **27/27 contrôles PASS**. Les cas négatifs attendent 400 (rôle inconnu), 403 (viewer sans droit d'écriture), 404 (réunion inconnue), 409 (transition invalide/état terminal) et 422 (date invalide/commentaire requis).
+- `scripts\verify_api_isolated.ps1` : **27/27 contrôles PASS** sur une base SQLite temporaire. Les cas négatifs attendent 400 (rôle inconnu), 403 (viewer sans droit d'écriture), 404 (réunion inconnue), 409 (transition invalide/état terminal) et 422 (date invalide/commentaire requis). Le script bas niveau `backend\scripts\verify_api.ps1` requiert désormais un `-BaseUri` et `-AllowWritesToTarget` explicites.
 - `backend\scripts\check_cors.py` : **5/5 PASS**, notamment l'autorisation de `X-Demo-Role` et le refus d'une origine non configurée.
 - Chromium réel, mode API : création via le formulaire, extraction de 4 propositions cohérentes, approbation/affectation, avancement, soumission, approbation finale et consultation de l'historique. Réponses API 200, rendu visible, aucune erreur console.
 - Après la mise à jour React Router/Vite, Chromium headless a rendu `/dashboard` avec le tableau de bord alimenté par l'API ; aucun événement d'exception JavaScript n'a été observé.
@@ -86,3 +86,24 @@ Compatibilité vérifiée entre `docs/API_CONTRACT.md`, `backend/app/`, `fronten
 ## 6. Lancement local et état des fichiers
 
 `.\scripts\start_all.ps1` est le lanceur principal ; `.\scripts\start-local.ps1` reste conservé comme alternative. Les artefacts TypeScript/Vite (`*.tsbuildinfo`, `vite.config.js`, `vite.config.d.ts`) sont conservés sur disque et exclus de Git via `.gitignore`. Les scripts de démarrage et d'intégration ainsi que les changements de code/docs sont inclus dans la finalisation locale ; aucun push ni déploiement n'est autorisé.
+
+## 7. Provenance des données et séparation SQLite
+
+### État avant séparation (lecture seule, 2026-12-06)
+
+- `backend/data/meeting2action.db` contenait 13 réunions, 42 propositions, 10 actions et 105 événements. Les titres se répartissaient en 4 « Verification API - reunion 15 minutes », 4 « Réunion projet Alpha - Lancement (15 min) », 4 variantes « Réunion de pilotage - module d’innovation (15 min) » et 1 réunion de l'exemple courant.
+- Les quatre réunions « Verification API » correspondent au titre codé dans `backend/scripts/verify_api.ps1`; elles ont chacune 4 propositions et 1 action. Le script ne nettoie pas sa cible après exécution. La réunion Alpha la plus avancée contient l'action « Sara », liée à une proposition « Sara » provenant de la phrase d'exemple ; les titres répétés sont des lignes distinctes avec UUID différents.
+- Le titre exact constant de `backend/demo/seed_demo.py` était absent de cette base. Les quatre titres Alpha correspondent à l'ancien exemple frontend. Les autres provenances sont attribuables aux scénarios de démo/tests par leurs titres et leurs événements, mais le schéma ne stocke aucun champ d'origine : une attribution individuelle certaine n'est pas possible pour toutes les lignes.
+- Le dashboard affichait l'API réelle : les 13 réunions, 10 actions et 6 actions approuvées concordaient avec `GET /api/meetings`, `GET /api/dashboard` et SQLite. Les mocks restent dans `frontend/src/api/index.ts` (2 réunions, 4 actions, 1 validée), activables par `VITE_USE_MOCK=true`; ils ne produisaient pas ces valeurs.
+- `scripts/test_integration.ps1 -RunLiveApi` isolait déjà sa base dans `%TEMP%` tant que `-BackendUri` n'était pas fourni. À l'inverse, `backend/scripts/verify_api.ps1` écrivait dans le service ciblé, et `start-local.ps1` utilisait le chemin SQLite par défaut. Les tests pytest sont déjà isolés par `backend/tests/conftest.py`.
+
+### Profilage sans toucher aux données historiques
+
+- `backend/data/meeting2action.db` est conservée comme archive historique. Son SHA-256 avant séparation était `925DA092776CA623183CD34569752F70425CCE84597E7C8450CAC9CF8A80F558`.
+- `backend/data/meeting2action-app.db` est la nouvelle base utilisateur, vide à sa création. Les lanceurs choisissent explicitement `application` par défaut ou `demo`.
+- `backend/data/meeting2action-demo.db` est réservée au seed fictif ; `seed_demo.py` cible cette base et désactive n8n avant d'importer l'application.
+- Par défaut, `scripts/test_integration.ps1 -RunLiveApi`, `scripts/verify_api_isolated.ps1` et pytest écrivent uniquement dans des bases temporaires. Cibler un backend existant exige désormais le paramètre explicite `-AllowWritesToTarget`.
+- Validation de la séparation : base archive conservée avec 13/42/10/105 lignes ; base application neuve avec 0/0/0/0 ; base demo seedée avec 1 réunion, 4 propositions, 2 actions et 14 événements. `integrity_check=ok` et `foreign_key_check` vide pour les trois bases ; le SHA-256 de l'archive est inchangé.
+- Le seed demo relancé une seconde fois n'a pas créé de doublon. Le parcours d'intégration et le vérificateur API isolé ont réussi après création des profils ; les compteurs application et demo n'ont pas changé. Les deux scripts refusent une cible API partagée sans opt-in explicite.
+- Aucun schéma de l'archive n'a été migré et aucune réunion ou donnée n'a été supprimée.
+- Les seuls profils sélectionnables sont `application` et `demo` ; `archive` désigne la base historique, exclue des lanceurs. Revalidation avant commit : `test_integration.ps1 -RunLiveApi` et `verify_api_isolated.ps1` terminés avec code 0, 140 tests pytest réussis, build Vite réussi, CORS et parcours HTTP métier valides (y compris les cas négatifs 400/403/404/409/422). Les bases SQLite sont ignorées et aucune base n'est suivie par Git.
