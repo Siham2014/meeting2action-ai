@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app import events
+from app import config, events
 from app.config import settings
 
 from helpers import (
@@ -29,6 +29,132 @@ CONTRACT_PAYLOAD_KEYS = {
     "due_date",
 }
 OCCURRED_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+N8N_TEST_TOKEN = "test-only-n8n-token"
+
+
+class InlineHttpTransport(events.HttpTransport):
+    """Transport HTTP réel avec exécution synchrone pour tests simulés."""
+
+    inline = True
+
+
+def test_n8n_token_configuration_defaults_and_overrides(monkeypatch):
+    monkeypatch.setattr(config, "_load_dotenv", lambda path: None)
+    monkeypatch.delenv("N8N_WEBHOOK_TOKEN", raising=False)
+    monkeypatch.delenv("N8N_WEBHOOK_HEADER_NAME", raising=False)
+
+    defaults = config.Settings()
+    assert defaults.n8n_webhook_token == ""
+    assert defaults.n8n_webhook_header_name == "X-M2A-Webhook-Token"
+
+    monkeypatch.setenv("N8N_WEBHOOK_TOKEN", N8N_TEST_TOKEN)
+    monkeypatch.setenv("N8N_WEBHOOK_HEADER_NAME", "X-Test-Webhook-Token")
+    configured = config.Settings()
+    assert configured.n8n_webhook_token == N8N_TEST_TOKEN
+    assert configured.n8n_webhook_header_name == "X-Test-Webhook-Token"
+
+
+def test_http_transport_sends_header_only_with_configured_token(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+    def fake_post(url, *, json, headers, timeout):
+        captured.update(url=url, payload=json, headers=headers, timeout=timeout)
+        return FakeResponse()
+
+    monkeypatch.setattr(events.httpx, "post", fake_post)
+    monkeypatch.setattr(events, "_transport", InlineHttpTransport())
+    monkeypatch.setattr(
+        settings, "n8n_webhook_url", "https://n8n.example.test/webhook/test"
+    )
+    monkeypatch.setattr(settings, "n8n_webhook_token", N8N_TEST_TOKEN)
+    monkeypatch.setattr(
+        settings, "n8n_webhook_header_name", "X-M2A-Webhook-Token"
+    )
+
+    events.emit_event({"event_type": "action.created"})
+
+    assert captured["url"] == settings.n8n_webhook_url
+    assert captured["headers"] == {
+        "X-M2A-Webhook-Token": N8N_TEST_TOKEN,
+    }
+
+
+def test_http_transport_omits_auth_header_without_token(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+    def fake_post(url, *, json, headers, timeout):
+        captured["headers"] = headers
+        return FakeResponse()
+
+    monkeypatch.setattr(events.httpx, "post", fake_post)
+    monkeypatch.setattr(events, "_transport", InlineHttpTransport())
+    monkeypatch.setattr(
+        settings, "n8n_webhook_url", "https://n8n.example.test/webhook/test"
+    )
+    monkeypatch.setattr(settings, "n8n_webhook_token", "")
+
+    events.emit_event({"event_type": "action.created"})
+
+    assert captured["headers"] is None
+
+
+def test_n8n_http_error_does_not_expose_token_or_escape(caplog, monkeypatch):
+    def fake_post(url, *, json, headers, timeout):
+        raise RuntimeError(f"simulated failure containing {N8N_TEST_TOKEN}")
+
+    monkeypatch.setattr(events.httpx, "post", fake_post)
+    monkeypatch.setattr(events, "_transport", InlineHttpTransport())
+    monkeypatch.setattr(
+        settings, "n8n_webhook_url", "https://n8n.example.test/webhook/test"
+    )
+    monkeypatch.setattr(settings, "n8n_webhook_token", N8N_TEST_TOKEN)
+
+    events.emit_event({"event_type": "action.created"})
+
+    assert N8N_TEST_TOKEN not in caplog.text
+    assert "[REDACTED]" in caplog.text
+
+
+def test_n8n_http_status_error_403_does_not_escape_or_leak_token(caplog, monkeypatch):
+    def fake_post(url, *, json, headers, timeout):
+        req = events.httpx.Request("POST", url, headers=headers)
+        return events.httpx.Response(403, request=req, text="Forbidden")
+
+    monkeypatch.setattr(events.httpx, "post", fake_post)
+    monkeypatch.setattr(events, "_transport", InlineHttpTransport())
+    monkeypatch.setattr(
+        settings, "n8n_webhook_url", "https://n8n.example.test/webhook/test"
+    )
+    monkeypatch.setattr(settings, "n8n_webhook_token", N8N_TEST_TOKEN)
+
+    events.emit_event({"event_type": "action.created"})
+
+    assert "403" in caplog.text
+    assert N8N_TEST_TOKEN not in caplog.text
+
+
+def test_empty_webhook_url_still_sends_nothing_with_token(monkeypatch):
+    calls = []
+
+    def fake_post(url, *, json, headers, timeout):
+        calls.append(url)
+
+    monkeypatch.setattr(events.httpx, "post", fake_post)
+    monkeypatch.setattr(events, "_transport", InlineHttpTransport())
+    monkeypatch.setattr(settings, "n8n_webhook_url", None)
+    monkeypatch.setattr(settings, "n8n_webhook_token", N8N_TEST_TOKEN)
+
+    events.emit_event({"event_type": "action.created"})
+
+    assert calls == []
 
 
 def test_no_emission_when_webhook_url_is_unset(client, fake_transport):
