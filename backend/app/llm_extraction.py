@@ -34,6 +34,7 @@ import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from .config import settings
+from .extraction import extract_actions as _extract_actions_rules
 
 logger = logging.getLogger("meeting2action.llm_extraction")
 
@@ -59,6 +60,17 @@ AMBIGUITY_MARKERS = (
     "responsable à définir", "non attribué", "sans responsable",
     "pas clair", "imprécis", "flou", "incertain",
     "date à définir", "échéance non définie", "date non précisée",
+)
+
+# Marqueurs de négation : le passage exprime un refus, une annulation ou
+# l'absence de décision. Aucun item ne doit en être tiré.
+NEGATION_MARKERS = (
+    "pas de", "aucune", "aucun", "annul", "abandonn", "supprim",
+    "sans suite", "hors perimetre", "contre-indique",
+)
+FRENCH_NEGATION_RE = re.compile(
+    r"\b(?:ne|n['’])(?:\s+[\w’-]+){0,3}\s+"
+    r"(?:pas|plus|jamais|aucun(?:e)?|personne)\b"
 )
 
 
@@ -186,6 +198,7 @@ class OllamaProvider:
                 },
                 {"role": "user", "content": prompt},
             ],
+            "options": {"temperature": 0.0, "seed": 42},
             "stream": False,
             "format": "json",
         }
@@ -256,11 +269,12 @@ class OllamaProvider:
         return (
             "Tu dois extraire les propositions d'actions à partir de la transcription d'une réunion en français.\n\n"
             "CONSIGNES STRICTES :\n"
-            "1. N'extrais QUE les actions pour lesquelles une décision a été prise.\n"
-            "2. EXCLU explicitement les sujets seulement discutés, évoqués, abordés sans décision,\n"
-            "   les idées en l'air, les réflexions en cours, les sujets 'à voir plus tard'.\n"
-            "3. Retourne UNIQUEMENT un objet JSON avec une clé \"items\" contenant une liste d'objets.\n"
-            "4. Chaque objet doit avoir EXACTEMENT ces cinq clés :\n"
+            "1. Examine CHAQUE phrase et chaque engagement, même implicite ; n'oublie aucune action décidée.\n"
+            "2. N'extrais QUE les actions concrètement décidées ou engagées. Une action par objet, sans doublon.\n"
+            "3. EXCLUS les sujets seulement discutés, évoqués ou abordés sans décision, les hypothèses,\n"
+            "   réflexions en cours, refus, annulations et sujets « à voir plus tard ».\n"
+            "4. Retourne UNIQUEMENT un objet JSON avec une clé \"items\" contenant une liste d'objets.\n"
+            "5. Chaque objet doit avoir EXACTEMENT ces cinq clés :\n"
             "   - \"text\" : titre court de l'action (infinitif recommandé, en français).\n"
             "   - \"source_quote\" : passage EXACT et littéral de la transcription, mot pour mot.\n"
             "   - \"assignee\" : responsable explicitement nommé dans le passage, sinon null.\n"
@@ -268,9 +282,17 @@ class OllamaProvider:
             "     sinon null. Ne jamais deviner une échéance relative (demain, vendredi, ...).\n"
             "   - \"needs_clarification\" : true si le passage est ambigu, hypothétique, ou si le\n"
             "     responsable/échéance est incertain, sinon false.\n"
-            "5. Ne jamais inventer de responsable ni d'échéance : utiliser null en cas d'incertitude.\n"
-            "6. Si aucune action avec décision n'est détectée, retourne { \"items\": [] }.\n"
-            "7. N'ajoute aucun texte avant ou après le JSON.\n\n"
+            "6. Ne jamais inventer de responsable ni d'échéance : utiliser null en cas d'incertitude.\n"
+            "7. Si aucune action avec décision n'est détectée, retourne { \"items\": [] }.\n"
+            "8. N'ajoute aucun texte avant ou après le JSON.\n\n"
+            "EXEMPLE :\n"
+            "Transcription :\n"
+            "Sara finalise les maquettes pour le 9 décembre 2026.\n"
+            "Le recrutement a été discuté, sans décision.\n"
+            "Youssef doit vérifier le budget.\n\n"
+            "Attendu : { \"items\": [ "
+            "{ \"text\": \"Finaliser les maquettes\", \"source_quote\": \"Sara finalise les maquettes pour le 9 décembre 2026.\", \"assignee\": \"Sara\", \"due_date\": \"2026-12-09\", \"needs_clarification\": false }, "
+            "{ \"text\": \"Vérifier le budget\", \"source_quote\": \"Youssef doit vérifier le budget.\", \"assignee\": \"Youssef\", \"due_date\": null, \"needs_clarification\": false } ] }\n\n"
             f"Participants connus : {participants_str}\n\n"
             f'Transcription :\n"{transcript}"\n'
         )
@@ -331,11 +353,10 @@ def _apply_application_validation(
       transcription (citations inventées) ;
     - rejet des items dont le passage indique clairement une discussion sans
       décision (marqueurs NON_DECISION_MARKERS) ;
-    - **détection du responsable** : quand le LLM retourne ``assignee=null``
-      mais qu'un participant connu est explicitement nommé dans la citation
-      source (mot pour mot), ce participant est associé comme responsable.
-      Jamais d'invention : si zéro ou plusieurs participants sont détectés,
-      l'assignee reste ``null``.
+    - **validation du responsable** : le responsable est dérivé des
+      participants explicitement nommés dans la citation, jamais de la seule
+      réponse LLM. Si zéro ou plusieurs participants sont détectés, il reste
+      ``null`` et la proposition doit être clarifiée.
     - needs_clarification forcé à true lorsque des marqueurs d'ambiguïté
       (responsable/échéance incertains) sont détectés, et quand le
       responsable est toujours null après validation (responsabilité
@@ -345,8 +366,6 @@ def _apply_application_validation(
     """
     participants = participants or []
     validated: list[LLMItem] = []
-    folded_transcript = transcript.lower()
-
     for item in items:
         text = (item.text or "").strip()
         quote = (item.source_quote or "").strip()
@@ -372,14 +391,24 @@ def _apply_application_validation(
             )
             continue
 
-        # 4. Détection du responsable : si le LLM n'a pas nommé de
-        # responsable mais qu'un participant connu figure explicitement
-        # dans la citation source, l'associer (jamais d'invention).
-        assignee = item.assignee
-        if assignee is None and participants:
-            detected = _detect_assignee_in_quote(quote, participants)
-            if detected is not None:
-                assignee = detected
+        # 3bis. Rejet des passages négatifs (refus, annulation, absence de décision).
+        negation_quote = _fold_llm_text(quote)
+        negation_text = _fold_llm_text(text)
+        if (
+            FRENCH_NEGATION_RE.search(negation_quote)
+            or FRENCH_NEGATION_RE.search(negation_text)
+            or any(
+                marker in negation_quote or marker in negation_text
+                for marker in NEGATION_MARKERS
+            )
+        ):
+            logger.warning("Passage négatif, item rejeté: %r", quote)
+            continue
+
+        # 4. Le responsable doit être un participant nommé explicitement
+        # dans la citation ; ignorer toute attribution non vérifiable du LLM.
+        detected = _detect_assignee_in_quote(quote, participants)
+        assignee = detected
 
         # 5. Marqueurs d'ambiguïté → needs_clarification forcé à true.
         needs_clarification = item.needs_clarification
@@ -397,7 +426,7 @@ def _apply_application_validation(
             ):
                 needs_clarification = True
         # Responsabilité inconnue après validation → clarification requise.
-        if not needs_clarification and assignee is None:
+        if assignee is None:
             needs_clarification = True
 
         validated.append(
@@ -413,7 +442,51 @@ def _apply_application_validation(
     return validated
 
 
-# ------------------------------------------------------------------ point d'entrée
+# ------------------------------------------------------------------ filet de sécurité règles + LLM
+
+def _merge_rules_safety_net(
+    llm_items: list[LLMItem],
+    transcript: str,
+    participants: list[str] | None = None,
+) -> list[LLMItem]:
+    """Fusionne LLM et règles ; toute proposition rules-only exige clarification."""
+    participants = participants or []
+    validated_llm = _apply_application_validation(llm_items, transcript, participants)
+    rules_items = _extract_actions_rules(transcript, participants)
+
+    # Comparaison insensible aux accents, à la casse et aux espaces superflus.
+    llm_quotes = {
+        " ".join(_fold_llm_text(item.source_quote).split())
+        for item in validated_llm
+        if item.source_quote
+    }
+
+    merged = list(validated_llm)
+    for rule in rules_items:
+        quote_folded = " ".join(_fold_llm_text(rule.source_quote).split())
+        if quote_folded in llm_quotes:
+            continue  # déjà confirmé par le LLM
+        merged.append(
+            LLMItem(
+                text=rule.text,
+                source_quote=rule.source_quote,
+                assignee=rule.assignee,
+                due_date=rule.due_date.isoformat() if rule.due_date else None,
+                needs_clarification=True,  # rules-only → clarification requise
+            )
+        )
+
+    # Une même citation ne doit produire qu'une proposition (priorité au LLM).
+    seen: set[str] = set()
+    deduplicated: list[LLMItem] = []
+    for item in merged:
+        quote_key = " ".join(_fold_llm_text(item.source_quote or "").split())
+        if quote_key in seen:
+            continue
+        seen.add(quote_key)
+        deduplicated.append(item)
+
+    return _apply_application_validation(deduplicated, transcript, participants)
 
 
 def extract_with_provider(
@@ -432,7 +505,7 @@ def extract_with_provider(
     if provider is None:
         provider = _build_provider()
     items = provider.extract(transcript, participants)
-    return _apply_application_validation(items, transcript, participants)
+    return _merge_rules_safety_net(items, transcript, participants)
 
 
 def _build_provider() -> LLMProvider:

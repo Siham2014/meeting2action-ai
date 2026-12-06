@@ -363,6 +363,30 @@ def test_ollama_connection_error_raises_explicit_error():
         provider.extract("Sara finalise les maquettes.", ["Sara"])
 
 
+def test_ollama_request_is_deterministic(monkeypatch):
+    """Les options de génération sont envoyées à l'API Ollama."""
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+        text = ""
+        encoding = "utf-8"
+
+        def json(self):
+            return {"message": {"content": '{"items": []}'}}
+
+    def fake_post(url, *, json, headers, timeout):
+        captured.update(json)
+        return FakeResponse()
+
+    monkeypatch.setattr(llm_extraction.httpx, "post", fake_post)
+    provider = OllamaProvider("http://localhost:11434", "qwen2.5:1.5b-instruct", None, 30)
+
+    assert provider.extract("Youssef doit vérifier le budget.", ["Youssef"]) == []
+    assert captured["options"] == {"temperature": 0.0, "seed": 42}
+    assert "temperature" not in captured
+
+
 def test_llm_mode_ollama_down_api_returns_502(client, monkeypatch):
     """EXTRACTION_MODE=llm + Ollama indisponible → HTTP 502 explicite, pas de propositions."""
     monkeypatch.setattr(settings, "extraction_mode", "llm")
@@ -563,41 +587,70 @@ def test_fold_llm_text_supprime_accents_pour_comparaison():
 
 @pytest.mark.ollama
 def test_ollama_real_extraction_on_temp_db(client, monkeypatch):
-    """Test réel contre Ollama local sur une base temporaire.
+    """Répète l'extraction réelle contre Ollama sur une base temporaire.
 
     Sauté si Ollama n'est pas joignable ou si le modèle est absent.
     Nécessite : ollama serve + ollama pull qwen2.5:1.5b-instruct.
     """
     monkeypatch.setattr(settings, "extraction_mode", "llm")
-
     transcript = (
         "Sara doit préparer le rapport avant le 12 décembre 2026.\n"
         "Youssef doit vérifier le budget.\n"
         "Le recrutement a été discuté, mais aucune décision n'a été prise.\n"
     )
+    expected_actions = {("Sara", "rapport"), ("Youssef", "budget")}
+    true_positives = 0
+    prediction_count = 0
+    repetitions = 8
 
-    meeting = create_meeting(
-        client, transcript=transcript, participants=["Sara", "Youssef"]
-    ).json()
+    for repetition in range(repetitions):
+        meeting = create_meeting(
+            client,
+            title=f"Test Ollama répétition {repetition + 1}",
+            transcript=transcript,
+            participants=["Sara", "Youssef"],
+        ).json()
+        try:
+            proposals = extract_proposals(client, meeting["id"])
+        except LLMProviderError as exc:
+            pytest.skip(f"Ollama non joignable ou modèle absent: {exc}")
 
-    try:
-        proposals = extract_proposals(client, meeting["id"])
-    except LLMProviderError as exc:
-        pytest.skip(f"Ollama non joignable ou modèle absent: {exc}")
+        prediction_count += len(proposals)
+        found_actions = set()
+        for proposal in proposals:
+            assert set(proposal.keys()) >= {
+                "id", "text", "source_quote", "assignee", "due_date",
+                "needs_clarification", "status",
+            }
+            assert proposal["status"] == "PROPOSED"
+            assert proposal["source_quote"] in transcript
+            assert "recrutement" not in proposal["text"].lower()
 
-    # Vérifier qu'aucune proposition ne provient de la discussion sans décision
-    texts = [p["text"] for p in proposals]
-    assert not any("recrutement" in t.lower() for t in texts)
+            for assignee, keyword in expected_actions:
+                if (
+                    proposal["assignee"] == assignee
+                    and keyword in proposal["text"].lower()
+                    and (
+                        assignee != "Sara"
+                        or proposal["due_date"] == "2026-12-12"
+                    )
+                ):
+                    found_actions.add((assignee, keyword))
 
-    # Chaque proposition a tous les champs attendus, avec null toléré
-    for p in proposals:
-        assert set(p.keys()) >= {"id", "text", "source_quote", "assignee", "due_date", "needs_clarification", "status"}
-        assert p["status"] == "PROPOSED"
-        assert p["source_quote"] in transcript  # citation littérale
+        assert len({p["source_quote"] for p in proposals}) == len(proposals)
+        true_positives += len(found_actions)
+        detail = client.get(f"/api/meetings/{meeting['id']}").json()
+        assert len(detail["actions"]) == 0
 
-    # Aucune action créée sans approbation humaine
-    detail = client.get(f"/api/meetings/{meeting['id']}").json()
-    assert len(detail["actions"]) == 0
+    gold_count = repetitions * len(expected_actions)
+    precision = true_positives / prediction_count if prediction_count else 0
+    recall = true_positives / gold_count
+    print(
+        f"OLLAMA_METRICS runs={repetitions} "
+        f"precision={precision:.3f} recall={recall:.3f}"
+    )
+    assert precision == 1.0
+    assert recall == 1.0
 
 
 # -------------------------------------------------------------- mode rules inchangé
@@ -610,3 +663,184 @@ def test_rules_mode_still_works_offline(client, monkeypatch):
     proposals = extract_proposals(client, meeting["id"])
     assert len(proposals) == 4
     assert all(p["status"] == "PROPOSED" for p in proposals)
+
+
+# -------------------------------------------------------------- filet de sécurité règles (omissions)
+
+class _FakeLLMItems:
+    """Fournisseur simulé retournant des items LLM prédéfinis."""
+
+    def __init__(self, items: list[LLMItem]) -> None:
+        self._items = items
+
+    def extract(self, transcript: str, participants: list[str]) -> list[LLMItem]:
+        return self._items
+
+
+def test_filet_rules_recupere_action_omise_par_llm():
+    """Une action détectée par les règles mais omise par le LLM est récupérée
+    par le filet de sécurité, marquée needs_clarification=true."""
+    transcript = """Sara doit préparer le rapport avant le 12 décembre 2026.
+Youssef doit vérifier le budget."""
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote="Sara doit préparer le rapport avant le 12 décembre 2026.",
+            assignee="Sara",
+            due_date="2026-12-12",
+            needs_clarification=False,
+        )
+    ]
+    provider = _FakeLLMItems(items)
+    result = extract_with_provider(transcript, ["Sara", "Youssef"], provider=provider)
+
+    quotes = [i.source_quote for i in result]
+    assert "Youssef doit vérifier le budget." in quotes
+    youssef = next(i for i in result if "budget" in i.text.lower())
+    assert youssef.needs_clarification is True  # rules-only → clarification
+
+
+def test_filet_rules_pas_de_doublon_quand_llm_et_rules_daccord():
+    """Si le LLM et les règles trouvent la même action (même source_quote),
+    il n'y a pas de doublon."""
+    transcript = "Sara doit préparer le rapport avant le 12 décembre 2026."
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote="Sara doit préparer le rapport avant le 12 décembre 2026.",
+            assignee="Sara",
+            due_date="2026-12-12",
+            needs_clarification=False,
+        )
+    ]
+    provider = _FakeLLMItems(items)
+    result = extract_with_provider(transcript, ["Sara"], provider=provider)
+
+    quotes = [i.source_quote for i in result]
+    assert quotes.count("Sara doit préparer le rapport avant le 12 décembre 2026.") == 1
+
+
+def test_passage_negatif_rejete():
+    """Un passage exprimant une négation (refus/annulation) ne produit pas d'action."""
+    transcript = "Sara ne doit PAS préparer le rapport."
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote="Sara ne doit PAS préparer le rapport.",
+            assignee="Sara",
+            due_date=None,
+            needs_clarification=False,
+        )
+    ]
+    provider = _FakeLLMItems(items)
+    result = extract_with_provider(transcript, ["Sara"], provider=provider)
+    assert result == []
+
+
+def test_discussion_sans_decision_toujours_rejete():
+    """Une discussion sans décision reste exclue même via le filet rules."""
+    transcript = "Le recrutement a été discuté, mais aucune décision n'a été prise."
+    items = [
+        LLMItem(
+            text="Recruter quelqu'un",
+            source_quote="Le recrutement a été discuté, mais aucune décision n'a été prise.",
+            assignee=None,
+            due_date=None,
+            needs_clarification=False,
+        )
+    ]
+    provider = _FakeLLMItems(items)
+    result = extract_with_provider(transcript, ["Sara"], provider=provider)
+    assert result == []
+
+
+def test_decision_implicite_il_fallra():
+    """Une décision implicite (« il faudra ») est détectée."""
+    transcript = "Il faudra finaliser les maquettes pour le 9 décembre 2026."
+    items = [
+        LLMItem(
+            text="Finaliser les maquettes",
+            source_quote="Il faudra finaliser les maquettes pour le 9 décembre 2026.",
+            assignee=None,
+            due_date="2026-12-09",
+            needs_clarification=False,
+        )
+    ]
+    provider = _FakeLLMItems(items)
+    result = extract_with_provider(transcript, ["Sara"], provider=provider)
+    assert len(result) == 1
+    assert result[0].due_date == "2026-12-09"
+
+
+def test_responsabilite_ambigue_deux_participants():
+    """Deux participants nommés dans le même passage → assignee None, clarification."""
+    transcript = "Sara et Youssef doivent préparer le rapport."
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote="Sara et Youssef doivent préparer le rapport.",
+            assignee=None,
+            due_date=None,
+            needs_clarification=False,
+        )
+    ]
+    provider = _FakeLLMItems(items)
+    result = extract_with_provider(transcript, ["Sara", "Youssef"], provider=provider)
+    assert len(result) == 1
+    assert result[0].assignee is None
+    assert result[0].needs_clarification is True
+
+
+def test_responsable_llm_non_cite_est_remplace_par_le_participant_cite():
+    transcript = "Sara doit préparer le rapport."
+    item = LLMItem(
+        text="Préparer le rapport",
+        source_quote=transcript,
+        assignee="Youssef",
+        due_date=None,
+        needs_clarification=False,
+    )
+    result = extract_with_provider(
+        transcript, ["Sara", "Youssef"], provider=_FakeLLMItems([item])
+    )
+    assert len(result) == 1
+    assert result[0].assignee == "Sara"
+
+
+def test_citation_llm_invalide_est_recuperee_par_regles_a_clarifier():
+    transcript = "Youssef doit vérifier le budget."
+    item = LLMItem(
+        text="Vérifier le budget",
+        source_quote="Youssef doit finaliser les maquettes.",
+        assignee="Youssef",
+        due_date=None,
+        needs_clarification=False,
+    )
+    result = extract_with_provider(
+        transcript, ["Youssef"], provider=_FakeLLMItems([item])
+    )
+    assert len(result) == 1
+    assert result[0].source_quote == transcript
+    assert result[0].needs_clarification is True
+
+
+def test_deduplication_sur_citation_meme_titres_differents():
+    transcript = "Sara doit préparer le rapport."
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote=transcript,
+            assignee="Sara",
+            needs_clarification=False,
+        ),
+        LLMItem(
+            text="Rédiger le rapport",
+            source_quote=transcript,
+            assignee="Sara",
+            needs_clarification=False,
+        ),
+    ]
+    result = extract_with_provider(
+        transcript, ["Sara"], provider=_FakeLLMItems(items)
+    )
+    assert len(result) == 1

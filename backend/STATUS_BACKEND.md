@@ -282,6 +282,7 @@ Contrôle des 9 points demandé pour l'intégration, exécuté sur `feature/back
 | 2026-12-06 | OpenCode | Relance uvicorn + `scripts/verify_api.ps1` | **27/27 contrôles HTTP OK** |
 | 2026-12-06 | OpenCode | Mise à jour `STATUS_BACKEND.md` + commit de revérification sur `feature/backend` | working tree propre après commit |
 | 2026-12-06 | OpenCode | Bilan d'intégration finale : 9 points (routes, SQLite, cycle, tests, serveur HTTP, CORS, n8n, doc) | 140 passed, 27/27 HTTP, 5/5 CORS, 0 échec — `scripts/check_db.py` et `check_cors.py` ajoutés |
+| 2026-12-06 | Copilot | Fiabilisation extraction LLM sur `feature/llm-reliability` | `pytest` : 178 passed ; Ollama Qwen 2.5 1.5B : 8 répétitions, précision 1.000, rappel 1.000 |
 
 **Blocages rencontrés et corrigés :** insertions d'historique avant leurs entités (ordre des `INSERT` réglé par `flush`) ;
 `GET /api/meetings` renvoyait une liste au lieu de `{ "items": [...] }` ; `ConflictError`/`RoleError` sans signature propre ;
@@ -289,3 +290,5 @@ encodage console du script de seed (UTF-8 reconfiguré) ; décodage Latin-1 de P
 événements d'historique orphelins après suppression d'une réunion (cascade `Meeting.history`, 2026-12-06).
 
 **Intégration Copilot locale (2026-12-06) :** frontend React connecté et validé sur FastAPI ; `pytest` 140 passed, vérifications HTTP 27/27, CORS 5/5 et scénario Chromium terminé. Les codes négatifs vérifiés sont 400, 403, 404, 409 et 422. `GET /health` n'est pas une route contractuelle ; tous les contrôles utilisent `GET /api/health`. n8n reste désactivé et aucune URL distante n'est configurée.
+
+**Fiabilité LLM (2026-12-06, `feature/llm-reliability`) :** génération Ollama fixée à `temperature=0` et `seed=42` ; prompt exhaustif illustré ; fusion avec l'extracteur à règles, avec `needs_clarification=true` pour toute proposition détectée uniquement par règles. Les citations, négations et responsables sont validés, et les propositions sont dédoublonnées. Validation sur bases SQLite temporaires : `pytest` **178 passed** (un avertissement de dépréciation amont) ; test réel Ollama/Qwen répété **8 fois**, **16/16** actions attendues retrouvées sans faux positif (précision **1.000**, rappel **1.000**). Le mode `rules` par défaut, le schéma SQLite, React et n8n n'ont pas été modifiés.
