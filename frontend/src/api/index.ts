@@ -5,6 +5,32 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
 const mockDelay = (ms: number = 300) => new Promise(resolve => setTimeout(resolve, ms))
 
+export const SAMPLE_MEETING: MeetingImportRequest = {
+  title: 'Réunion projet Alpha - Lancement (15 min)',
+  participants: ['Sara (Chef de projet)', 'Youssef (Développeur)', 'Amine (Designer)'],
+  transcript: `Bonjour à tous, merci d'être là pour le lancement du projet Alpha. Nous avons 15 minutes pour caler les bases.
+
+Sara : Je propose qu'on commence par finaliser les maquettes d'ici vendredi prochain. C'est notre priorité absolue pour la démo client.
+
+Youssef : D'accord, je peux m'occuper de la maquette de la page d'accueil. Je la livre jeudi soir.
+
+Amine : Et moi je prends la maquette du dashboard utilisateur. Pareil, jeudi soir.
+
+Sara : Parfait. Pour l'API, Youssef, tu peux regarder l'intégration avec le backend ? Il faut que les endpoints soient prêts pour la semaine prochaine.
+
+Youssef : Oui, je m'en charge. Je pense que j'aurai besoin de deux semaines pour l'authentification et les premiers endpoints.
+
+Amine : Attention, il y a une ambiguïté sur les endpoints d'authentification. Le backend utilise-t-il JWT ou sessions ?
+
+Sara : Noté, on clarifiera ça demain avec l'équipe backend. Je crée une action pour ça.
+
+Sara : Autre point : la revue de code. Amine, tu peux mettre en place les guidelines ?
+
+Amine : OK, je prépare un doc pour vendredi.
+
+Sara : Prochaine réunion dans 15 jours pour le point d'étape. Bonne semaine à tous !`,
+}
+
 const mockMeetings: Meeting[] = [
   {
     id: 'demo-meeting-001',
@@ -75,6 +101,25 @@ const mockProposals: Proposal[] = [
     status: 'PROPOSED',
   },
 ]
+
+type MockProposalTemplate = Omit<Proposal, 'id' | 'meeting_id' | 'status'>
+
+function normalizeTranscript(transcript: string): string {
+  return transcript.trim().replace(/\s+/g, ' ')
+}
+
+const mockProposalTemplates: Record<string, MockProposalTemplate[]> = {
+  [normalizeTranscript(SAMPLE_MEETING.transcript)]: mockProposals
+    .filter(proposal => proposal.meeting_id === 'demo-meeting-001')
+    .map(({ id: _id, meeting_id: _meetingId, status: _status, ...proposal }) => proposal),
+  [normalizeTranscript(mockMeetings[1].transcript)]: [
+    {
+      text: 'Déployer la preview vendredi',
+      source_quote: 'Sara : On déploie la preview vendredi.',
+      needs_clarification: true,
+    },
+  ],
+}
 
 const mockActions: Action[] = [
   {
@@ -235,7 +280,22 @@ export const mockApi = {
       return newMeeting
     },
     extract: async (id: string) => {
-      const proposals = mockProposals.filter(p => p.meeting_id === id)
+      const meeting = mockMeetings.find(item => item.id === id)
+      if (!meeting) throw new Error('Réunion non trouvée')
+
+      const existingProposals = mockProposals.filter(proposal => proposal.meeting_id === id)
+      if (existingProposals.length > 0) return { proposals: existingProposals }
+
+      const templates = mockProposalTemplates[normalizeTranscript(meeting.transcript)]
+      if (!templates) return { proposals: [] }
+
+      const proposals = templates.map((template, index): Proposal => ({
+        ...template,
+        id: `${id}-proposal-${index + 1}`,
+        meeting_id: id,
+        status: 'PROPOSED',
+      }))
+      mockProposals.push(...proposals)
       return { proposals }
     },
     getActions: async (id: string) => ({ items: mockActions.filter(a => a.meeting_id === id) }),

@@ -1,34 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, mockApi, USE_MOCK_MODE } from '../api'
+import { api, mockApi, SAMPLE_MEETING, USE_MOCK_MODE } from '../api'
 import { MeetingImportRequest } from '../types'
 import { useToast } from '../components/ToastContainer'
-
-const SAMPLE_MEETING: MeetingImportRequest = {
-  title: 'Réunion projet Alpha - Lancement (15 min)',
-  participants: ['Sara (Chef de projet)', 'Youssef (Développeur)', 'Amine (Designer)'],
-  transcript: `Bonjour à tous, merci d'être là pour le lancement du projet Alpha. Nous avons 15 minutes pour caler les bases.
-
-Sara : Je propose qu'on commence par finaliser les maquettes d'ici vendredi prochain. C'est notre priorité absolue pour la démo client.
-
-Youssef : D'accord, je peux m'occuper de la maquette de la page d'accueil. Je la livre jeudi soir.
-
-Amine : Et moi je prends la maquette du dashboard utilisateur. Pareil, jeudi soir.
-
-Sara : Parfait. Pour l'API, Youssef, tu peux regarder l'intégration avec le backend ? Il faut que les endpoints soient prêts pour la semaine prochaine.
-
-Youssef : Oui, je m'en charge. Je pense que j'aurai besoin de deux semaines pour l'authentification et les premiers endpoints.
-
-Amine : Attention, il y a une ambiguïté sur les endpoints d'authentification. Le backend utilise-t-il JWT ou sessions ?
-
-Sara : Noté, on clarifiera ça demain avec l'équipe backend. Je crée une action pour ça.
-
-Sara : Autre point : la revue de code. Amine, tu peux mettre en place les guidelines ?
-
-Amine : OK, je prépare un doc pour vendredi.
-
-Sara : Prochaine réunion dans 15 jours pour le point d'étape. Bonne semaine à tous !`,
-}
 
 export function MeetingImport() {
   const navigate = useNavigate()
