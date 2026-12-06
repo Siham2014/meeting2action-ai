@@ -20,12 +20,14 @@ erreur : elle signifie qu'aucune action n'a été détectée.
 
 ## Fournisseur : Ollama (local, gratuit)
 
-Ollama fait tourner un modèle LLM sur votre machine. Aucun envoi de
-données vers un tiers, aucune clé API requise, aucun coût.
+Ollama fait tourner un modèle LLM sur votre machine. Les transcriptions
+restent locales et aucune clé API n'est requise. Le téléchargement initial
+du modèle nécessite une connexion Internet.
 
 ### 1. Installer Ollama
 
-Télécharger depuis https://ollama.com et lancer :
+Installer Ollama depuis https://ollama.com. S'il n'est pas déjà actif,
+lancer dans un terminal :
 
 ```powershell
 ollama serve
@@ -33,36 +35,45 @@ ollama serve
 
 ### 2. Télécharger le modèle (à faire une seule fois)
 
-Modèle de référence : `qwen2.5:7b-instruct` (bon support français, léger).
+Modèle testé pour cette intégration : `qwen2.5:1.5b-instruct`.
 
 ```powershell
-ollama pull qwen2.5:7b-instruct
+ollama pull qwen2.5:1.5b-instruct
+ollama list
 ```
 
-Aucun téléchargement n'est déclenché automatiquement par le code.
+Aucun téléchargement n'est déclenché automatiquement par le code. Ollama
+écoute par défaut sur `http://localhost:11434`.
 
-### 3. Configurer le backend
+### 3. Configurer et démarrer l'application
 
-Copier `backend/.env.example` vers `backend/.env` et activer le mode LLM :
+Depuis la racine du dépôt, dans le terminal qui démarrera l'application,
+configurer le mode LLM puis lancer le backend et le frontend :
 
-```ini
-EXTRACTION_MODE=llm
-LLM_PROVIDER=ollama
-LLM_MODEL=qwen2.5:7b-instruct
-LLM_BASE_URL=http://localhost:11434
-LLM_TIMEOUT_SECONDS=30
-# LLM_API_KEY=   # optionnel, généralement inutile avec Ollama local
+```powershell
+$env:EXTRACTION_MODE = "llm"
+$env:LLM_PROVIDER = "ollama"
+$env:LLM_MODEL = "qwen2.5:1.5b-instruct"
+$env:LLM_BASE_URL = "http://127.0.0.1:11434"
+$env:LLM_TIMEOUT_SECONDS = "30"
+.\scripts\start_all.ps1 -BackendPort 8001 -DataProfile application
 ```
 
-### 4. Lancer le backend
+Le frontend est disponible sur `http://127.0.0.1:5173` et l'API sur
+`http://127.0.0.1:8001`. Le script utilise la base application
+`backend\data\meeting2action-app.db`; choisissez `-DataProfile demo` pour
+la base de démonstration. Appuyez sur Entrée dans le terminal du lanceur
+pour arrêter les services.
 
-Depuis le répertoire `backend/` :
+Pour démarrer uniquement l'API, depuis `backend/` :
 
 ```powershell
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-L'API est disponible sur `http://127.0.0.1:8000`.
+L'API est alors disponible sur `http://127.0.0.1:8000`. Les variables
+d'environnement LLM doivent être définies dans ce même terminal ou dans
+`backend/.env`.
 
 ## Contrat de sécurité appliqué
 
@@ -86,7 +97,7 @@ L'API est disponible sur `http://127.0.0.1:8000`.
 |----------|--------|-------------|
 | `EXTRACTION_MODE` | `rules` | `rules` ou `llm` |
 | `LLM_PROVIDER` | `stub` | `stub` (aucun réseau) ou `ollama` |
-| `LLM_MODEL` | `qwen2.5:7b-instruct` | Modèle Ollama à utiliser |
+| `LLM_MODEL` | `qwen2.5:1.5b-instruct` | Modèle Ollama à utiliser |
 | `LLM_BASE_URL` | `http://localhost:11434` | URL de l'instance Ollama |
 | `LLM_API_KEY` | _(vide)_ | Clé API optionnelle (Ollama local : inutile) |
 | `LLM_TIMEOUT_SECONDS` | `30` | Timeout des appels Ollama |
@@ -99,6 +110,19 @@ L'API est disponible sur `http://127.0.0.1:8000`.
 
 Les tests LLM utilisent un fournisseur simulé : aucun réseau, aucune clé,
 aucun appel payant.
+
+Le parcours d'intégration réel a également été vérifié avec Ollama local,
+`qwen2.5:1.5b-instruct` et une base SQLite temporaire. Une petite variation
+de sortie reste possible selon le modèle : les citations qui ne sont pas
+littérales sont rejetées, et toute proposition doit être vérifiée par une
+personne avant approbation.
+
+Lors d'un test manuel sous Windows, fournir le texte de la transcription
+comme JSON UTF-8 (ou le lire depuis un fichier UTF-8). Selon la page de code
+de la console, un texte accentué transmis par un pipeline PowerShell peut
+être remplacé avant même son envoi à l'API. La réponse HTTP de l'API est du
+JSON UTF-8 ; la console peut elle aussi nécessiter un encodage UTF-8 pour
+l'afficher correctement.
 
 ## Test manuel d'Ollama
 
