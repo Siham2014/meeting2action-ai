@@ -78,10 +78,11 @@ class Settings:
         # Fournisseur LLM : "stub" (défaut, aucun appel réseau) ou "ollama".
         self.llm_provider = os.environ.get("LLM_PROVIDER", "stub").strip().lower()
 
-        # Modèle Ollama (référence : qwen2.5:7b-instruct).
+        # Modèle Ollama (référence : qwen2.5:1.5b-instruct, adapté aux
+        # configurations légères telles que 8 Go de RAM / GPU intégré).
         # Aucun téléchargement automatique : le modèle doit être présent
-        # sur l'instance Ollama cible (ex. ``ollama pull qwen2.5:7b-instruct``).
-        self.llm_model = os.environ.get("LLM_MODEL", "qwen2.5:7b-instruct").strip()
+        # sur l'instance Ollama cible (ex. ``ollama pull qwen2.5:1.5b-instruct``).
+        self.llm_model = os.environ.get("LLM_MODEL", "qwen2.5:1.5b-instruct").strip()
 
         # URL de l'instance Ollama locale (défaut : http://localhost:11434).
         self.llm_base_url = os.environ.get("LLM_BASE_URL", "http://localhost:11434").strip().rstrip("/")
