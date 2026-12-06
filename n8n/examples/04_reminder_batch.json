@@ -1,0 +1,49 @@
+{
+  "reference_date": "2026-12-10",
+  "items": [
+    {
+      "id": "demo-action-001",
+      "meeting_id": "demo-meeting-001",
+      "proposal_id": "demo-prop-001",
+      "title": "Finaliser les maquettes",
+      "assignee": "Sara",
+      "due_date": "2026-12-09",
+      "status": "APPROVED",
+      "proof_link": "https://example.invalid/proof/maquettes",
+      "updated_at": "2026-12-05T10:00:00Z"
+    },
+    {
+      "id": "demo-action-002",
+      "meeting_id": "demo-meeting-001",
+      "proposal_id": "demo-prop-002",
+      "title": "Configurer l'accès API de recette",
+      "assignee": "Youssef",
+      "due_date": "2026-12-08",
+      "status": "BLOCKED",
+      "proof_link": null,
+      "updated_at": "2026-12-05T11:15:00Z"
+    },
+    {
+      "id": "demo-action-003",
+      "meeting_id": "demo-meeting-001",
+      "proposal_id": "demo-prop-003",
+      "title": "Rédiger la synthèse de réunion",
+      "assignee": "Amine",
+      "due_date": "2026-12-07",
+      "status": "IN_REVIEW",
+      "proof_link": "https://example.invalid/proof/synthese",
+      "updated_at": "2026-12-05T14:30:00Z"
+    },
+    {
+      "id": "demo-action-004",
+      "meeting_id": "demo-meeting-001",
+      "proposal_id": "demo-prop-004",
+      "title": "Préparer le jeu de données de démo",
+      "assignee": "Sara",
+      "due_date": "2026-12-06",
+      "status": "IN_PROGRESS",
+      "proof_link": null,
+      "updated_at": "2026-12-05T09:00:00Z"
+    }
+  ]
+}

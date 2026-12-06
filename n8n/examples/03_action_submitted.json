@@ -1,0 +1,10 @@
+{
+  "event_id": "demo-event-003",
+  "event_type": "action.submitted",
+  "occurred_at": "2026-12-05T14:30:00Z",
+  "meeting_id": "demo-meeting-001",
+  "action_id": "demo-action-003",
+  "title": "Rédiger la synthèse de réunion",
+  "assignee": "Amine",
+  "due_date": "2026-12-07"
+}

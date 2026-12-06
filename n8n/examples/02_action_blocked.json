@@ -1,0 +1,10 @@
+{
+  "event_id": "demo-event-002",
+  "event_type": "action.blocked",
+  "occurred_at": "2026-12-05T11:15:00Z",
+  "meeting_id": "demo-meeting-001",
+  "action_id": "demo-action-002",
+  "title": "Configurer l'accès API de recette",
+  "assignee": "Youssef",
+  "due_date": "2026-12-08"
+}

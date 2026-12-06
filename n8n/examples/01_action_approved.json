@@ -1,0 +1,10 @@
+{
+  "event_id": "demo-event-001",
+  "event_type": "action.approved",
+  "occurred_at": "2026-12-05T10:00:00Z",
+  "meeting_id": "demo-meeting-001",
+  "action_id": "demo-action-001",
+  "title": "Finaliser les maquettes",
+  "assignee": "Sara",
+  "due_date": "2026-12-09"
+}

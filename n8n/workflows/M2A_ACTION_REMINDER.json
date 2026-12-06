@@ -1,0 +1,139 @@
+{
+  "name": "M2A_ACTION_REMINDER",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2a-action-reminder",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "40000001-0000-4000-8000-000000000001",
+      "name": "Webhook Reminder Batch",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "b2b20001-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst payload = raw.body && typeof raw.body === 'object' ? raw.body : raw;\n\nif (!Array.isArray(payload.items)) {\n  return [\n    {\n      json: {\n        valid: false,\n        status: 'error',\n        error: 'INVALID_ITEMS_PAYLOAD',\n        detail: 'Le champ items (tableau d\\'actions) est obligatoire.'\n      }\n    }\n  ];\n}\n\nconst refDate = (payload.reference_date || new Date().toISOString().slice(0, 10)).toString().slice(0, 10);\nconst reminders = [];\n\nfor (const action of payload.items) {\n  if (!action || typeof action !== 'object') continue;\n  const status = (action.status || '').toString().toUpperCase();\n  if (status === 'APPROVED') continue;\n\n  const dueDate = action.due_date ? action.due_date.toString().slice(0, 10) : null;\n  let reminderReason = null;\n\n  if (status === 'BLOCKED') {\n    reminderReason = 'BLOCKED_ACTION';\n  } else if (status === 'IN_REVIEW') {\n    reminderReason = 'PENDING_ORGANIZER_REVIEW';\n  } else if (dueDate && dueDate < refDate) {\n    reminderReason = 'OVERDUE_ACTION';\n  }\n\n  if (reminderReason) {\n    const assignee = action.assignee || 'Non attribué';\n    const title = action.title || action.id || 'Action sans titre';\n    reminders.push({\n      action_id: action.id || '',\n      meeting_id: action.meeting_id || '',\n      title,\n      assignee,\n      status,\n      due_date: dueDate,\n      reminder_reason: reminderReason,\n      simulation_message: `[SIMULATION RAPPEL] ${reminderReason} — ${assignee} : ${title}`,\n      email_sent: false,\n      simulation_only: true\n    });\n  }\n}\n\nreturn [\n  {\n    json: {\n      valid: true,\n      status: 'ok',\n      reference_date: refDate,\n      total_evaluated: payload.items.length,\n      reminders_count: reminders.length,\n      reminders,\n      email_sent: false,\n      simulation_only: true,\n      human_decision_required: true,\n      logged_at: new Date().toISOString()\n    }\n  }\n];"
+      },
+      "id": "40000001-0000-4000-8000-000000000002",
+      "name": "Evaluate Action Reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "50000001-0000-4000-8000-000000000001",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "40000001-0000-4000-8000-000000000003",
+      "name": "If Valid Batch",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "40000001-0000-4000-8000-000000000004",
+      "name": "Respond 200 Reminders Simulated",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "40000001-0000-4000-8000-000000000005",
+      "name": "Respond 400 Invalid Batch",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 420]
+    }
+  ],
+  "connections": {
+    "Webhook Reminder Batch": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Action Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Action Reminders": {
+      "main": [
+        [
+          {
+            "node": "If Valid Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Valid Batch": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Reminders Simulated",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Invalid Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
