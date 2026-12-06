@@ -400,6 +400,164 @@ def test_llm_extraction_result_rejects_malformed_item():
         )
 
 
+# -------------------------------------------------------------- assignee détecté depuis la citation (non-régression)
+
+
+def test_assignee_detecte_depuis_quote_quand_llm_retourne_null():
+    """Quand le LLM retourne assignee=null mais qu'un participant connu
+    est nommé mot pour mot dans la citation, le responsable est associé."""
+    transcript = (
+        "Sara doit préparer le rapport avant le 12 décembre 2026.\n"
+        "Youssef doit vérifier le budget.\n"
+    )
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote="Sara doit préparer le rapport avant le 12 décembre 2026.",
+            assignee=None,  # LLM a oublié le responsable
+            due_date="2026-12-12",
+            needs_clarification=False,
+        ),
+        LLMItem(
+            text="Vérifier le budget",
+            source_quote="Youssef doit vérifier le budget.",
+            assignee=None,  # LLM a oublié le responsable
+            due_date=None,
+            needs_clarification=False,
+        ),
+    ]
+    provider = FakeProvider(items)
+    result = extract_with_provider(transcript, ["Sara", "Youssef"], provider=provider)
+
+    assert len(result) == 2
+    rapport = next(i for i in result if "rapport" in i.text)
+    assert rapport.assignee == "Sara"
+    budget = next(i for i in result if "budget" in i.text)
+    assert budget.assignee == "Youssef"
+
+
+def test_assignee_reste_null_quand_aucun_participant_dans_quote():
+    """Si aucun participant connu n'est nommé dans la citation, l'assignee
+    reste null (jamais d'invention)."""
+    transcript = "Quelqu'un doit finaliser le dossier."
+    items = [
+        LLMItem(
+            text="Finaliser le dossier",
+            source_quote="Quelqu'un doit finaliser le dossier.",
+            assignee=None,
+            due_date=None,
+            needs_clarification=False,
+        ),
+    ]
+    provider = FakeProvider(items)
+    result = extract_with_provider(transcript, ["Sara", "Youssef"], provider=provider)
+
+    assert len(result) == 1
+    assert result[0].assignee is None
+    # Responsabilité inconnue → clarification requise
+    assert result[0].needs_clarification is True
+
+
+def test_assignee_reste_null_quand_plusieurs_participants_dans_quote():
+    """Si plusieurs participants connus sont nommés dans la citation,
+    l'assignee reste null (responsabilité ambiguë, jamais d'invention)."""
+    transcript = "Sara et Youssef doivent préparer le rapport."
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote="Sara et Youssef doivent préparer le rapport.",
+            assignee=None,
+            due_date=None,
+            needs_clarification=False,
+        ),
+    ]
+    provider = FakeProvider(items)
+    result = extract_with_provider(transcript, ["Sara", "Youssef"], provider=provider)
+
+    assert len(result) == 1
+    assert result[0].assignee is None
+    assert result[0].needs_clarification is True
+
+
+def test_needs_clarification_force_true_quand_assignee_null_sans_marqueur():
+    """Sans marqueur d'ambiguïté explicite, un assignee null force
+    needs_clarification=true (responsabilité inconnue)."""
+    transcript = "Il faut commander des fournitures de bureau."
+    items = [
+        LLMItem(
+            text="Commander des fournitures",
+            source_quote="Il faut commander des fournitures de bureau.",
+            assignee=None,
+            due_date=None,
+            needs_clarification=False,
+        ),
+    ]
+    provider = FakeProvider(items)
+    result = extract_with_provider(transcript, ["Sara"], provider=provider)
+
+    assert len(result) == 1
+    assert result[0].assignee is None
+    assert result[0].needs_clarification is True
+
+
+def test_needs_clarification_reste_false_quand_assignee_identifie():
+    """Quand le responsable est identifié (assignee non null), needs_clarification
+    peut rester false si aucun autre marqueur d'ambiguïté n'est présent."""
+    transcript = "Sara doit préparer le rapport avant le 12 décembre 2026."
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote="Sara doit préparer le rapport avant le 12 décembre 2026.",
+            assignee="Sara",
+            due_date="2026-12-12",
+            needs_clarification=False,
+        ),
+    ]
+    provider = FakeProvider(items)
+    result = extract_with_provider(transcript, ["Sara"], provider=provider)
+
+    assert len(result) == 1
+    assert result[0].assignee == "Sara"
+    assert result[0].needs_clarification is False
+
+
+# -------------------------------------------------------------- UTF-8 / encodage (non-régression)
+
+
+def test_caracteres_accentues_preserves_dans_validation():
+    """Les caractères accentués (é, ê, à, etc.) doivent être préservés
+    tel quels dans le texte et la citation source (pas de mojibake)."""
+    transcript = "Sara doit préparer le rapport pour le client."
+    items = [
+        LLMItem(
+            text="Préparer le rapport",
+            source_quote="Sara doit préparer le rapport pour le client.",
+            assignee="Sara",
+            due_date=None,
+            needs_clarification=False,
+        ),
+    ]
+    provider = FakeProvider(items)
+    result = extract_with_provider(transcript, ["Sara"], provider=provider)
+
+    assert len(result) == 1
+    assert "préparer" in result[0].text.lower()
+    assert "préparer" in result[0].source_quote.lower()
+    assert "prÃ©parer" not in result[0].text
+    assert "prÃ©parer" not in result[0].source_quote
+
+
+def test_fold_llm_text_supprime_accents_pour_comparaison():
+    """La fonction de repli supprime les accents pour la comparaison
+    mais le texte original est préservé."""
+    from app.llm_extraction import _fold_llm_text
+
+    assert _fold_llm_text("Sara") == "sara"
+    assert _fold_llm_text("préparer") == "preparer"
+    assert _fold_llm_text("Youssef") == "youssef"
+    assert _fold_llm_text("à voir") == "a voir"
+
+
 # -------------------------------------------------------------- test réel Ollama (conditionnel)
 
 

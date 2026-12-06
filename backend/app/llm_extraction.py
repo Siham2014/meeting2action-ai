@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import unicodedata
 from datetime import date
 from typing import Protocol
 
@@ -217,6 +219,11 @@ class OllamaProvider:
                 f"Ollama a répondu {response.status_code}: {response.text[:500]}"
             )
 
+        # Forcer l'encodage UTF-8 pour éviter tout mojibake
+        # (ex. "prÃ©parer" au lieu de "préparer") côté Ollama, JSON,
+        # FastAPI et affichage console.
+        response.encoding = "utf-8"
+
         try:
             data = response.json()
         except json.JSONDecodeError as exc:
@@ -242,7 +249,7 @@ class OllamaProvider:
                 f"Le JSON retourné par Ollama ne respecte pas le schéma attendu: {exc}"
             ) from exc
 
-        return _apply_application_validation(result.items, transcript)
+        return _apply_application_validation(result.items, transcript, participants)
 
     def _build_prompt(self, transcript: str, participants: list[str]) -> str:
         participants_str = ", ".join(participants) if participants else "(non renseignés)"
@@ -276,8 +283,42 @@ class LLMProviderError(RuntimeError):
 # ------------------------------------------------------------------ validation applicative
 
 
+def _detect_assignee_in_quote(
+    quote: str, participants: list[str]
+) -> str | None:
+    """Détecte un responsable explicitement nommé dans la citation source.
+
+    Retourne le nom du participant s'il est le seul participant connu
+    figurant mot pour mot dans la citation (comparaison repliée,
+    frontières de mot). Retourne ``None`` si aucun ou plusieurs
+    participants sont détectés : on n'invente jamais de responsable.
+    """
+    if not participants:
+        return None
+    folded_quote = " " + _fold_llm_text(quote) + " "
+    found: list[str] = []
+    for name in participants:
+        clean = name.strip()
+        if not clean:
+            continue
+        folded_name = _fold_llm_text(clean)
+        if re.search(rf"(?<![\w-]){re.escape(folded_name)}(?![\w-])", folded_quote):
+            found.append(clean)
+    if len(found) == 1:
+        return found[0]
+    return None
+
+
+def _fold_llm_text(text: str) -> str:
+    """Forme repliée (sans accents, minuscules) pour les comparaisons LLM."""
+    normalized = unicodedata.normalize("NFKD", text)
+    return "".join(char for char in normalized if not unicodedata.combining(char)).lower()
+
+
 def _apply_application_validation(
-    items: list[LLMItem], transcript: str
+    items: list[LLMItem],
+    transcript: str,
+    participants: list[str] | None = None,
 ) -> list[LLMItem]:
     """Valide applicativement les items retournés par le LLM.
 
@@ -290,13 +331,19 @@ def _apply_application_validation(
       transcription (citations inventées) ;
     - rejet des items dont le passage indique clairement une discussion sans
       décision (marqueurs NON_DECISION_MARKERS) ;
+    - **détection du responsable** : quand le LLM retourne ``assignee=null``
+      mais qu'un participant connu est explicitement nommé dans la citation
+      source (mot pour mot), ce participant est associé comme responsable.
+      Jamais d'invention : si zéro ou plusieurs participants sont détectés,
+      l'assignee reste ``null``.
     - needs_clarification forcé à true lorsque des marqueurs d'ambiguïté
-      (responsable/échéance incertains) sont détectés ;
-    - assignee forcé à null s'il ne figure pas parmi les noms détectés dans
-      le passage (le LLM ne doit pas inventer, mais on ne filtre pas ici
-      par rapport à la liste des participants : ce filtrage est fait côté
-      service pour éviter tout couplage).
+      (responsable/échéance incertains) sont détectés, et quand le
+      responsable est toujours null après validation (responsabilité
+      inconnue → clarification requise) ;
+    - le filtrage par rapport à la liste des participants déclarés est fait
+      côté service (``services.extract_proposals``) pour éviter tout couplage.
     """
+    participants = participants or []
     validated: list[LLMItem] = []
     folded_transcript = transcript.lower()
 
@@ -325,7 +372,16 @@ def _apply_application_validation(
             )
             continue
 
-        # 4. Marqueurs d'ambiguïté → needs_clarification forcé à true.
+        # 4. Détection du responsable : si le LLM n'a pas nommé de
+        # responsable mais qu'un participant connu figure explicitement
+        # dans la citation source, l'associer (jamais d'invention).
+        assignee = item.assignee
+        if assignee is None and participants:
+            detected = _detect_assignee_in_quote(quote, participants)
+            if detected is not None:
+                assignee = detected
+
+        # 5. Marqueurs d'ambiguïté → needs_clarification forcé à true.
         needs_clarification = item.needs_clarification
         if not needs_clarification:
             if any(
@@ -335,17 +391,20 @@ def _apply_application_validation(
                 needs_clarification = True
             # Pas d'assignee et pas de date sur un passage qui suggère une
             # action à confirmer → clarification requise.
-            elif not item.assignee and item.due_date is None and any(
+            elif not assignee and item.due_date is None and any(
                 marker in folded_quote or marker in folded_text
                 for marker in ("doit", "devrait", "pourrait", "va", "vont")
             ):
                 needs_clarification = True
+        # Responsabilité inconnue après validation → clarification requise.
+        if not needs_clarification and assignee is None:
+            needs_clarification = True
 
         validated.append(
             LLMItem(
                 text=text,
                 source_quote=quote,
-                assignee=item.assignee,
+                assignee=assignee,
                 due_date=item.due_date,
                 needs_clarification=needs_clarification,
             )
@@ -373,7 +432,7 @@ def extract_with_provider(
     if provider is None:
         provider = _build_provider()
     items = provider.extract(transcript, participants)
-    return _apply_application_validation(items, transcript)
+    return _apply_application_validation(items, transcript, participants)
 
 
 def _build_provider() -> LLMProvider:
