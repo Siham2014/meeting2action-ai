@@ -60,6 +60,13 @@ class Settings:
 
         # Émission facultative des événements n8n : désactivée par défaut.
         self.n8n_webhook_url = os.environ.get("N8N_WEBHOOK_URL", "").strip() or None
+        self.n8n_webhook_token = os.environ.get("N8N_WEBHOOK_TOKEN", "").strip()
+        self.n8n_webhook_header_name = (
+            os.environ.get(
+                "N8N_WEBHOOK_HEADER_NAME", "X-M2A-Webhook-Token"
+            ).strip()
+            or "X-M2A-Webhook-Token"
+        )
         try:
             self.n8n_timeout_seconds = float(os.environ.get("N8N_TIMEOUT_SECONDS", "2"))
         except ValueError:

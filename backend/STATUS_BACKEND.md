@@ -185,6 +185,7 @@ Dates : échéances en `YYYY-MM-DD`, horodatages ISO 8601 **UTC** (`…Z`), jama
 ### 4.2 Points d'intégration n8n
 
 - `N8N_WEBHOOK_URL` **vide par défaut** : aucun appel réseau tant qu'elle n'est pas renseignée ; aucune clé nécessaire pour la démo.
+- Authentification Header Auth facultative : `N8N_WEBHOOK_TOKEN` (vide par défaut) est envoyé dans `N8N_WEBHOOK_HEADER_NAME` (`X-M2A-Webhook-Token` par défaut) uniquement si le jeton est renseigné. Le jeton ne figure ni dans le payload ni dans les journaux ; le conserver dans la configuration locale/secrète, jamais dans Git.
 - Payload conforme au contrat : `event_id` (UUID), `event_type` ∈ `action.created | action.submitted | action.approved | action.blocked`, `occurred_at` (UTC `…Z`), `meeting_id`, `action_id`, `title`, `assignee`, `due_date` (`events.build_payload`).
 - Émission **asynchrone et jamais bloquante** : fil détaché, timeout 2 s, échec journalisé en `WARNING` (`test_events.py`).
 - L'import du workflow dans `n8n/workflows/` et l'activation du webhook restent soumis à validation humaine — **aucun déploiement distant effectué**.
@@ -221,7 +222,8 @@ Un LLM/JEV pourra être ajouté **plus tard en connecteur facultatif** via confi
 1. **Rôles = démonstration, pas de l'authentification.** En-tête `X-Demo-Role: organizer|collaborator|viewer`
    (défaut `organizer`, variable `DEMO_DEFAULT_ROLE`). Ni mot de passe, ni jeton, ni session :
    **à remplacer par une vraie authentification en production** (documenté dans l'OpenAPI, `app/roles.py`, `.env.example`).
-2. **n8n désactivé par défaut** (`N8N_WEBHOOK_URL` vide) : aucun appel réseau. Émission asynchrone (fil détaché,
+2. **n8n désactivé par défaut** (`N8N_WEBHOOK_URL` vide) : aucun appel réseau. Authentification Header Auth facultative
+   (`N8N_WEBHOOK_TOKEN`, `N8N_WEBHOOK_HEADER_NAME`) ; le jeton n'est jamais journalisé. Émission asynchrone (fil détaché,
    timeout 2 s), échec journalisé en `WARNING` et **jamais bloquant** ; faux transport `FakeTransport` pour les tests.
    Aucun workflow n8n n'a été activé — déploiement distant soumis à validation humaine.
 3. **SQLite locale** (`backend/data/meeting2action.db`, ignorée par git) : un seul processus d'écriture ;
@@ -283,6 +285,7 @@ Contrôle des 9 points demandé pour l'intégration, exécuté sur `feature/back
 | 2026-12-06 | OpenCode | Mise à jour `STATUS_BACKEND.md` + commit de revérification sur `feature/backend` | working tree propre après commit |
 | 2026-12-06 | OpenCode | Bilan d'intégration finale : 9 points (routes, SQLite, cycle, tests, serveur HTTP, CORS, n8n, doc) | 140 passed, 27/27 HTTP, 5/5 CORS, 0 échec — `scripts/check_db.py` et `check_cors.py` ajoutés |
 | 2026-12-06 | Copilot | Fiabilisation extraction LLM sur `feature/llm-reliability` | `pytest` : 178 passed ; Ollama Qwen 2.5 1.5B : 8 répétitions, précision 1.000, rappel 1.000 |
+| 2026-12-06 | Antigravity | Support Header Auth n8n (`N8N_WEBHOOK_TOKEN`, `N8N_WEBHOOK_HEADER_NAME`) sur `feature/n8n-auth` | `pytest` : 184 passed (dont 13 tests `test_events.py` avec transport HTTP simulé) ; aucun secret commité ; bases SQLite préservées |
 
 **Blocages rencontrés et corrigés :** insertions d'historique avant leurs entités (ordre des `INSERT` réglé par `flush`) ;
 `GET /api/meetings` renvoyait une liste au lieu de `{ "items": [...] }` ; `ConflictError`/`RoleError` sans signature propre ;
