@@ -107,3 +107,16 @@ Compatibilité vérifiée entre `docs/API_CONTRACT.md`, `backend/app/`, `fronten
 - Le seed demo relancé une seconde fois n'a pas créé de doublon. Le parcours d'intégration et le vérificateur API isolé ont réussi après création des profils ; les compteurs application et demo n'ont pas changé. Les deux scripts refusent une cible API partagée sans opt-in explicite.
 - Aucun schéma de l'archive n'a été migré et aucune réunion ou donnée n'a été supprimée.
 - Les seuls profils sélectionnables sont `application` et `demo` ; `archive` désigne la base historique, exclue des lanceurs. Revalidation avant commit : `test_integration.ps1 -RunLiveApi` et `verify_api_isolated.ps1` terminés avec code 0, 140 tests pytest réussis, build Vite réussi, CORS et parcours HTTP métier valides (y compris les cas négatifs 400/403/404/409/422). Les bases SQLite sont ignorées et aucune base n'est suivie par Git.
+
+## Checkpoint - 06/12/2026
+
+- Main : bb91ccc (integration n8n Header Auth)
+- Backend : 184 tests reussis
+- IA Ollama Qwen 2.5 1.5B : operationnelle
+- M2A_ACTION_EVENT : FastAPI vers n8n Cloud valide
+- action.created : recu, simulation_only, email_sent=false
+- M2A_ACTION_REMINDER : HTTP 200, autres controles restants
+- SQLite : application, demo, archive preservees
+- Demain : verification complete des reunions, actions, validations et rappels
+- Aucun push ni deploiement public
+
