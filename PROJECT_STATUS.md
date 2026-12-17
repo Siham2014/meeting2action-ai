@@ -120,3 +120,33 @@ Compatibilité vérifiée entre `docs/API_CONTRACT.md`, `backend/app/`, `fronten
 - Demain : verification complete des reunions, actions, validations et rappels
 - Aucun push ni deploiement public
 
+
+---
+
+## Extension « réunion en temps réel » — branche `feature/realtime-meeting-assistant` (2026-12-17)
+
+Non fusionnée dans `main`, non poussée. Conception : `docs/REALTIME_DESIGN.md` ; démo/limites : `docs/LIVE_DEMO.md`.
+
+### Résultats de vérification (exécutés réellement)
+
+| Contrôle | Résultat |
+|---|---|
+| Baseline avant modification (`.venv`) | 180 tests backend OK ; `tsc -b` OK ; `validate_workflows.py` PASS |
+| Suite backend complète après extension | **240 passed** (180 existants + 60 nouveaux), 388 s (machine chargée) |
+| `n8n/scripts/validate_workflows.py` (workflows existants, inchangés) | PASS |
+| `n8n/scripts/validate_real_email_workflow.py` | PASS (graphe, défauts sûrs, 7 scénarios de décision exécutés sous Node) |
+| `npx tsc -b` / `vite build` | OK / OK |
+| Serveur réel (base temporaire) + `scripts/demo_live_replay.py` | OK : 6 segments, 3 propositions non confirmées, 2 insights, question de l'agent |
+| Captures Chrome headless des écrans Live et Revue sur données réelles | rendu conforme au design existant |
+
+### Non vérifié (nécessite votre machine / vos accès)
+
+- Capture micro réelle et reconnaissance faster-whisper (paquet non installé ici) : logique testée avec un moteur simulé et un WAV de silence.
+- Qualité de l'extraction Ollama Qwen en direct (les tests simulent le fournisseur ; le repli règles est, lui, testé).
+- Envoi d'e-mail réel via n8n Cloud/SMTP : aucun credential disponible, **aucun envoi externe effectué**. Workflow validé localement seulement.
+- Synthèse vocale du navigateur (mode voix) : code écrit, non exercé en navigateur automatisé.
+
+### Garanties conservées
+
+Migration additive (aucune table existante modifiée, aucune base supprimée) ; approbation humaine obligatoire ; `simulation_only` par défaut ;
+workflows `M2A_ACTION_EVENT*` / `M2A_ACTION_REMINDER` inchangés ; extraction `rules`/`llm` inchangée.
