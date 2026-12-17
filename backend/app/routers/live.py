@@ -178,7 +178,8 @@ async def post_audio(
             return {"status": "duplicate", "segments": [live.segment_view(already)]}
         try:
             stt.validate_wav(data)
-            results = stt.get_provider().transcribe(data, stt.settings.stt_language)
+            hint = "Participants : " + ", ".join(meeting.participants or []) + "." if meeting.participants else ""
+            results = stt.get_provider().transcribe(data, stt.settings.stt_language, hint)
         except stt.SttUnavailable as exc:
             raise DomainError(503, str(exc)) from exc
         except stt.SttError as exc:

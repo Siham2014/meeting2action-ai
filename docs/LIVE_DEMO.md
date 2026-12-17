@@ -74,7 +74,7 @@ Le jeton reste dans le backend ; le navigateur n'appelle jamais n8n.
 
 ```powershell
 cd backend
-..\.venv\Scripts\python.exe -m pytest -q          # 240 tests (180 existants + 60 nouveaux)
+..\.venv\Scripts\python.exe -m pytest -q          # tests backend (180 existants + nouveaux) + `npm test` (utilitaires audio)
 cd ..\n8n
 python scripts\validate_workflows.py              # workflows de simulation existants
 python scripts\validate_real_email_workflow.py    # M2A_MEETING_NOTIFY (graphe, défauts sûrs, logique sous Node)
@@ -99,6 +99,19 @@ idempotence, liste blanche, jeton), `test_e2e_live_demo.py` (parcours complet à
 - Participants (nom, e-mail validé, rôle, présence), revue par responsable, aperçu, confirmation, historique d'audit.
 - n8n : `M2A_MEETING_NOTIFY` (Header Auth, idempotence, simulation par défaut, envoi réel soumis à 3 verrous).
 
+## 5 bis. Mesures réelles sur cette machine (CPU, ~1,3 Go de RAM libre)
+
+| Brique | Mesure |
+|---|---|
+| faster-whisper `base` (fr), phrase de 4,4 s | ≈ 8 s après chargement (≈ 29 s au premier appel : chargement du modèle) |
+| Sans indice de vocabulaire | « Il ousaif vérifie… » ; **avec** les noms des participants en indice : « Youssef vérifie… » (activé automatiquement) |
+| Ollama `qwen2.5:1.5b-instruct`, 1 phrase | ≈ 39 s ; 4 phrases ≈ 88 s |
+| Analyse en direct avec délai `LIVE_LLM_TIMEOUT_SECONDS=120` dépassé | repli règles automatique, propositions créées quand même (testé en réel) |
+
+Conséquences : sur un poste modeste, utilisez `-Rules` pour un retour immédiat, ou gardez Qwen en acceptant ~1 min de délai
+(le délai de l'IA en direct se règle avec `LIVE_LLM_TIMEOUT_SECONDS`, 60 s par défaut). Prenez `STT_MODEL=tiny` si la voix est trop lente.
+Qwen 1.5B propose parfois un faux positif (ex. « Partir sur une publication en janvier ») : c'est pourquoi tout reste « non confirmé ».
+
 ## 6. Limites connues (à connaître avant la démo)
 
 - **Pas de diarisation automatique** : la voix est transcrite sans identité ; le locuteur est choisi manuellement. Le « je » n'est
@@ -112,4 +125,4 @@ idempotence, liste blanche, jeton), `test_e2e_live_demo.py` (parcours complet à
   mais reste faillible : toute proposition est **à vérifier**.
 - Les rôles (`X-Demo-Role`) restent un dispositif de démonstration, pas une authentification.
 - Relances d'échéance déclenchées depuis l'application (pas de planificateur n8n). Aucun e-mail réel n'a été envoyé pendant le développement.
-- Non vérifié ici : micro réel + faster-whisper + Ollama sur votre machine (voir « Résultats de vérification » dans `PROJECT_STATUS.md`).
+- Non vérifié ici : le **micro physique dans le navigateur** (la chaîne audio → Whisper a été testée avec de la parole française synthétisée) et la synthèse vocale du navigateur.

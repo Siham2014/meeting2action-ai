@@ -356,7 +356,13 @@ def _run_extraction(text: str, participants: list[str]) -> tuple[list, str, str 
     """Retourne (items, moteur, erreur) ; repli règles si le LLM échoue."""
     if settings.extraction_mode == "llm":
         try:
-            return llm_extraction.extract_with_provider(text, participants), "llm", None
+            provider = None
+            if settings.llm_provider == "ollama":
+                provider = llm_extraction.OllamaProvider(
+                    base_url=settings.llm_base_url, model=settings.llm_model,
+                    api_key=settings.llm_api_key, timeout=settings.live_llm_timeout_seconds,
+                )
+            return llm_extraction.extract_with_provider(text, participants, provider), "llm", None
         except llm_extraction.LLMProviderError as exc:
             logger.warning("live extraction: LLM unavailable, rules fallback (%s)", exc)
             return extraction.extract_actions(text, participants), "rules", str(exc)

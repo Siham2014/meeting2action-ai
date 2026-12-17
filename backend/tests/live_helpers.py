@@ -68,13 +68,15 @@ class FakeStt:
     def __init__(self, texts=None, available=True):
         self.texts = list(texts or [])
         self.calls = 0
+        self.hints = []
         self.available = available
 
     def status(self):
         return self.available, "fake stt"
 
-    def transcribe(self, pcm_wav, language):
+    def transcribe(self, pcm_wav, language, hint=""):
         self.calls += 1
+        self.hints.append(hint)
         if not self.available:
             raise stt.SttUnavailable("fake stt unavailable")
         if not self.texts:

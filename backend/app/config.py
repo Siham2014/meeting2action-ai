@@ -120,6 +120,8 @@ class Settings:
 
         # Analyse incrémentale : anti-rebond et volume minimal de texte neuf.
         self.live_analysis_debounce_seconds = _float_env("LIVE_ANALYSIS_DEBOUNCE_SECONDS", 8.0)
+        # Délai LLM propre au direct : au-delà, repli immédiat sur les règles.
+        self.live_llm_timeout_seconds = _float_env("LIVE_LLM_TIMEOUT_SECONDS", 60.0)
         self.live_analysis_min_chars = int(_float_env("LIVE_ANALYSIS_MIN_CHARS", 60))
 
         # Notifications : "simulation_only" (défaut) ou "real_email".

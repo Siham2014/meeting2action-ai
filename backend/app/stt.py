@@ -58,7 +58,7 @@ class SttProvider(Protocol):
 
     def status(self) -> tuple[bool, str]: ...
 
-    def transcribe(self, pcm_wav: bytes, language: str) -> list[SttResult]: ...
+    def transcribe(self, pcm_wav: bytes, language: str, hint: str = "") -> list[SttResult]: ...
 
 
 def validate_wav(data: bytes) -> float:
@@ -79,6 +79,15 @@ def validate_wav(data: bytes) -> float:
     if duration > MAX_AUDIO_SECONDS:
         raise SttError(f"segment audio trop long ({duration:.1f}s > {MAX_AUDIO_SECONDS:.0f}s)")
     return duration
+
+
+def wav_to_float32(data: bytes):
+    """Décode un WAV PCM16 en tableau float32 [-1, 1] (évite toute dépendance à ffmpeg/PyAV)."""
+    import numpy as np
+
+    with wave.open(io.BytesIO(data), "rb") as handle:
+        frames = handle.readframes(handle.getnframes())
+    return np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
 
 
 def is_hallucination(text: str) -> bool:
@@ -126,16 +135,17 @@ class FasterWhisperProvider:
                 raise SttUnavailable(f"chargement du modèle Whisper impossible: {exc}") from exc
         return self._model
 
-    def transcribe(self, pcm_wav: bytes, language: str) -> list[SttResult]:
+    def transcribe(self, pcm_wav: bytes, language: str, hint: str = "") -> list[SttResult]:
         with self._lock:
             model = self._load()
             try:
                 segments, _info = model.transcribe(
-                    io.BytesIO(pcm_wav),
+                    wav_to_float32(pcm_wav),
                     language=language or None,
                     beam_size=1,
                     vad_filter=True,
                     condition_on_previous_text=False,
+                    initial_prompt=hint or None,  # noms des participants : améliore les noms propres
                 )
                 results: list[SttResult] = []
                 for seg in segments:
@@ -164,7 +174,7 @@ class NullProvider:
     def status(self) -> tuple[bool, str]:
         return False, "STT désactivé (STT_PROVIDER=none) ; saisie manuelle uniquement."
 
-    def transcribe(self, pcm_wav: bytes, language: str) -> list[SttResult]:
+    def transcribe(self, pcm_wav: bytes, language: str, hint: str = "") -> list[SttResult]:
         raise SttUnavailable("STT désactivé")
 
 

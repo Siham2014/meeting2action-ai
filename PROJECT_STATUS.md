@@ -132,17 +132,24 @@ Non fusionnée dans `main`, non poussée. Conception : `docs/REALTIME_DESIGN.md`
 | Contrôle | Résultat |
 |---|---|
 | Baseline avant modification (`.venv`) | 180 tests backend OK ; `tsc -b` OK ; `validate_workflows.py` PASS |
-| Suite backend complète après extension | **240 passed** (180 existants + 60 nouveaux), 388 s (machine chargée) |
+| Suite backend complète après extension | **242 passed** (180 existants + 62 nouveaux) |
 | `n8n/scripts/validate_workflows.py` (workflows existants, inchangés) | PASS |
 | `n8n/scripts/validate_real_email_workflow.py` | PASS (graphe, défauts sûrs, 7 scénarios de décision exécutés sous Node) |
 | `npx tsc -b` / `vite build` | OK / OK |
 | Serveur réel (base temporaire) + `scripts/demo_live_replay.py` | OK : 6 segments, 3 propositions non confirmées, 2 insights, question de l'agent |
 | Captures Chrome headless des écrans Live et Revue sur données réelles | rendu conforme au design existant |
 
+### Vérifications réelles complémentaires (2026-12-17, soir)
+
+- **faster-whisper installé et exécuté pour de vrai** : parole française synthétisée (voix Windows Hortense) → transcription correcte
+  avec indice de noms ; un bug réel a été trouvé et corrigé (incompatibilité faster-whisper 1.2.1 / PyAV 19 → décodage WAV par numpy).
+- **Ollama Qwen 2.5 1.5B exécuté pour de vrai** : 39 s/phrase sur ce poste ; dépassement de délai → repli règles vérifié ; nouveau
+  réglage `LIVE_LLM_TIMEOUT_SECONDS`. Mesures dans `docs/LIVE_DEMO.md` §5 bis.
+- `npm test` : 5 tests des utilitaires audio (rééchantillonnage, WAV, messages d'erreur micro).
+
 ### Non vérifié (nécessite votre machine / vos accès)
 
-- Capture micro réelle et reconnaissance faster-whisper (paquet non installé ici) : logique testée avec un moteur simulé et un WAV de silence.
-- Qualité de l'extraction Ollama Qwen en direct (les tests simulent le fournisseur ; le repli règles est, lui, testé).
+- Micro physique dans le navigateur (permissions, niveau, découpage sur silences) : la logique n'a pas pu être exercée sans interaction humaine.
 - Envoi d'e-mail réel via n8n Cloud/SMTP : aucun credential disponible, **aucun envoi externe effectué**. Workflow validé localement seulement.
 - Synthèse vocale du navigateur (mode voix) : code écrit, non exercé en navigateur automatisé.
 

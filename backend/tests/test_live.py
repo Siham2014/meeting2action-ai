@@ -301,8 +301,9 @@ def test_llm_failure_falls_back_to_rules(client, monkeypatch):
 def test_llm_engine_is_used_when_configured(client, monkeypatch):
     seen = {}
 
-    def fake(text, participants):
+    def fake(text, participants, provider=None):
         seen["text"] = text
+        seen["provider"] = provider
         return [
             llm_extraction.LLMItem(
                 text="Relire le rapport",
@@ -322,6 +323,7 @@ def test_llm_engine_is_used_when_configured(client, monkeypatch):
     assert proposal["engine"] == "llm" and proposal["assignee"] == "Fatima"
     assert proposal["due_date"] == "2026-12-24" and proposal["confidence"] >= 0.8
     assert seen["text"] == "Fatima relit le rapport."
+    assert seen["provider"] is None  # fournisseur stub par défaut dans les tests
 
 
 def test_existing_databases_are_untouched_by_new_tables(client):
@@ -330,3 +332,31 @@ def test_existing_databases_are_untouched_by_new_tables(client):
     assert client.get(f"/api/meetings/{meeting_id}").status_code == 200
     with SessionLocal() as session:
         assert session.query(LiveSession).count() == 0
+
+
+def test_participant_names_are_passed_to_stt_as_vocabulary_hint(client):
+    fake = FakeStt(["Youssef vérifie le tableau de bord"])
+    stt.set_provider(fake)
+    meeting_id = make_meeting(client)
+    start_live(client, meeting_id)
+    assert _post_audio(client, meeting_id, "hint-1").status_code == 200
+    assert fake.hints == ["Participants : Sara, Youssef, Fatima."]
+
+
+def test_live_llm_uses_dedicated_short_timeout(client, monkeypatch):
+    seen = {}
+
+    def fake(text, participants, provider=None):
+        seen["timeout"] = provider.timeout
+        return []
+
+    monkeypatch.setattr(settings, "extraction_mode", "llm")
+    monkeypatch.setattr(settings, "llm_provider", "ollama")
+    monkeypatch.setattr(settings, "llm_timeout_seconds", 300.0)
+    monkeypatch.setattr(settings, "live_llm_timeout_seconds", 42.0)
+    monkeypatch.setattr(llm_extraction, "extract_with_provider", fake)
+    meeting_id = make_meeting(client)
+    start_live(client, meeting_id)
+    say(client, meeting_id, "Youssef vérifie le tableau de bord.", "Sara")
+    analyze(client, meeting_id)
+    assert seen["timeout"] == 42.0

@@ -50,7 +50,8 @@ export const liveApi = {
       { method: 'POST', body: wav, headers: { 'Content-Type': 'application/octet-stream' } },
       false,
     ),
-  analyze: (id: string, force = false) => post<AnalyzeResult>(live(id, '/analyze'), { force }),
+  analyze: (id: string, force = false, segmentIds?: string[]) =>
+    post<AnalyzeResult>(live(id, '/analyze'), { force, segment_ids: segmentIds ?? null }),
   answer: (id: string, questionId: string, text: string, answeredBy: string) =>
     post<AgentQuestion>(live(id, `/questions/${questionId}/answer`), { text, answered_by: answeredBy }),
   dismiss: (id: string, questionId: string) => post<AgentQuestion>(live(id, `/questions/${questionId}/dismiss`)),

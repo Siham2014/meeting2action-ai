@@ -462,7 +462,12 @@ function SegmentRow({ seg, participants, meetingId, disabled, onChanged }: {
   const [text, setText] = useState(seg.text)
 
   const save = async (patch: { text?: string; speaker?: string | null }) => {
-    try { await liveApi.patchSegment(meetingId, seg.id, patch); await onChanged() } catch (err) {
+    try {
+      await liveApi.patchSegment(meetingId, seg.id, patch)
+      // Texte corrigé : on ré-analyse ce segment (les doublons sont filtrés côté serveur).
+      if (patch.text !== undefined && patch.text !== seg.text) await liveApi.analyze(meetingId, true, [seg.id])
+      await onChanged()
+    } catch (err) {
       showToast({ type: 'error', title: 'Correction refusée', message: err instanceof Error ? err.message : 'Erreur' })
     }
   }
