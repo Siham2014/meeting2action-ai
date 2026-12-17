@@ -416,7 +416,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
               {session && <p className="form-hint">Analyse : {session.analysis_status === 'fallback_rules' ? `repli règles (${session.analysis_error ?? 'LLM indisponible'})` : session.analysis_status}</p>}
               {pendingProposals.length === 0 && <div className="empty-state">Aucune proposition en attente. L'IA ne crée jamais de tâche seule.</div>}
               {pendingProposals.map(p => (
-                <ProposalCard key={p.id} proposal={p} participants={participants} reviewer={reviewer} meetingId={meetingId} onChanged={refresh} />
+                <ProposalCard key={p.id} proposal={p} participants={participants} reviewer={reviewer} onChanged={refresh} />
               ))}
               {decidedProposals.length > 0 && (
                 <details><summary>Décidées ({decidedProposals.length})</summary>
@@ -497,8 +497,8 @@ function SegmentRow({ seg, participants, meetingId, disabled, onChanged }: {
 
 /* ------------------------------------------------------------------ proposition */
 
-function ProposalCard({ proposal, participants, reviewer, meetingId, onChanged }: {
-  proposal: LiveProposal; participants: string[]; reviewer: string; meetingId: string; onChanged: () => Promise<unknown>
+function ProposalCard({ proposal, participants, reviewer, onChanged }: {
+  proposal: LiveProposal; participants: string[]; reviewer: string; onChanged: () => Promise<unknown>
 }) {
   const { showToast } = useToast()
   const [busy, setBusy] = useState(false)
