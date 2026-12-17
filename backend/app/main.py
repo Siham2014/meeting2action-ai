@@ -20,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .database import init_db
 from .errors import register_exception_handlers
-from .routers import actions, dashboard, health, meetings, proposals
+from .routers import actions, dashboard, health, live, meetings, proposals, team
 
 logging.basicConfig(
     level=logging.INFO,
@@ -57,6 +57,8 @@ TAGS_METADATA = [
     {"name": "proposals", "description": "Validation humaine des propositions."},
     {"name": "actions", "description": "Cycle de vie des actions et historique."},
     {"name": "dashboard", "description": "Synthèse et traçabilité (jury)."},
+    {"name": "live", "description": "Réunion en direct : transcription, détection, agent."},
+    {"name": "team", "description": "Participants, revue finale, notifications e-mail (n8n)."},
 ]
 
 
@@ -82,12 +84,12 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["*"],
 )
 
 register_exception_handlers(app)
 
-for router_module in (health, meetings, proposals, actions, dashboard):
+for router_module in (health, meetings, proposals, actions, dashboard, live, team):
     app.include_router(router_module.router)

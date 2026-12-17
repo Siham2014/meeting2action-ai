@@ -21,6 +21,15 @@ MODEL_RE = re.compile(r"^- `(Proposal|Action|HistoryEvent)`: (.+)$", re.MULTILIN
 # Additions assumées (hors contrat, documentées dans STATUS_BACKEND.md).
 DECLARED_EXTRA_ROUTES = {"GET /api/history"}
 
+# Routes temps réel/équipe : déclarées dans un document additif, jamais dans
+# le contrat de base (qui reste strict et inchangé).
+REALTIME_CONTRACT_PATH = CONTRACT_PATH.with_name("API_CONTRACT_REALTIME.md")
+REALTIME_ROUTES = {
+    f"{method} {re.sub(r'{[^}]+}', '{}', path)}"
+    for method, path in ROUTE_RE.findall(REALTIME_CONTRACT_PATH.read_text(encoding="utf-8"))
+}
+DECLARED_EXTRA_ROUTES = DECLARED_EXTRA_ROUTES | REALTIME_ROUTES
+
 # Modèle du contrat → schéma OpenAPI du backend.
 MODEL_SCHEMA = {
     "Proposal": "ProposalOut",
@@ -94,6 +103,12 @@ def _enum(spec: dict, schema_name: str, field: str) -> set[str]:
 
 
 # --------------------------------------------------------------------- routes
+
+
+def test_every_realtime_route_is_implemented(implemented_routes):
+    assert REALTIME_ROUTES, "docs/API_CONTRACT_REALTIME.md ne déclare aucune route"
+    missing = REALTIME_ROUTES - implemented_routes
+    assert not missing, f"routes temps réel non implémentées : {sorted(missing)}"
 
 
 def test_contract_detects_the_minimal_surface(contract_routes):

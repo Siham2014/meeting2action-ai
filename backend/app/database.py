@@ -44,7 +44,7 @@ def get_session() -> Session:
 
 def init_db(drop: bool = False) -> None:
     """Crée (ou recrée) le schéma et le dossier de données si nécessaire."""
-    from . import models  # noqa: F401  (import pour enregistrer les tables)
+    from . import live_models, models  # noqa: F401  (import pour enregistrer les tables)
 
     if settings.database_url.startswith("sqlite:///"):
         db_path = Path(settings.database_url.replace("sqlite:///", "", 1))
