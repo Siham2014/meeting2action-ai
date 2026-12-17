@@ -11,6 +11,8 @@ import { ActionsTracking } from './pages/ActionsTracking'
 import { Validation } from './pages/Validation'
 import { History } from './pages/History'
 import { MeetingDetail } from './pages/MeetingDetail'
+import { LiveMeeting } from './pages/LiveMeeting'
+import { MeetingReview } from './pages/MeetingReview'
 import { useMockMode } from './hooks/useMockMode'
 
 function PrivateLayout() {
@@ -66,6 +68,9 @@ function AppInner() {
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="meetings/import" element={<MeetingImport />} />
+          <Route path="meetings/live" element={<LiveMeeting />} />
+          <Route path="meetings/:id/live" element={<LiveMeeting />} />
+          <Route path="meetings/:id/review" element={<MeetingReview />} />
           <Route path="meetings/:id" element={<MeetingDetail />} />
           <Route path="meetings/:id/proposals" element={<ProposalsAnalysis />} />
           <Route path="actions" element={<ActionsTracking />} />
