@@ -1,0 +1,5 @@
+# Dépendances OPTIONNELLES de la transcription en direct (STT local et gratuit).
+# L'application fonctionne sans elles : la saisie manuelle de transcription reste disponible.
+# Installation (Windows PowerShell, venv actif) :  pip install -r backend\requirements-live.txt
+# Le modèle Whisper (« base » ≈ 150 Mo) est téléchargé au premier usage, puis conservé en cache local.
+faster-whisper>=1.0,<2
