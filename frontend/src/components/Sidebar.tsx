@@ -7,6 +7,7 @@ interface SidebarProps {
 
 const navItems = [
   { path: '/dashboard', label: 'Tableau de bord', icon: DashboardIcon },
+  { path: '/meetings/live', label: 'Réunion en direct', icon: LiveIcon },
   { path: '/meetings/import', label: 'Importer une réunion', icon: ImportIcon },
   { path: '/actions', label: 'Suivi des actions', icon: ActionsIcon },
   { path: '/validation', label: 'Validation', icon: ValidationIcon },
@@ -15,6 +16,10 @@ const navItems = [
 
 function DashboardIcon({ className }: { className?: string }) {
   return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+}
+
+function LiveIcon({ className }: { className?: string }) {
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
 }
 
 function ImportIcon({ className }: { className?: string }) {

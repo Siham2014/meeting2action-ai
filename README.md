@@ -65,3 +65,17 @@ Pop-Location
 ## n8n et accès distants
 
 n8n reste désactivé tant que `N8N_WEBHOOK_URL` est vide ; les workflows locaux sont validables sans compte distant ni notifications. Ne pas renseigner d'URL de production, publier, activer un workflow distant ou envoyer des notifications sans validation humaine explicite. Ne jamais committer de secrets.
+
+---
+
+## Réunion en direct (branche `feature/realtime-meeting-assistant`)
+
+Écran **Réunion en direct** : transcription locale incrémentale (faster-whisper, optionnelle) ou saisie manuelle, détection
+d'actions non confirmées (Ollama Qwen + repli règles), agent de clarification (chat/voix), gestion des participants, revue finale
+et notifications e-mail via n8n (**simulation par défaut**). Le flux humain d'approbation est inchangé.
+
+- Démo pas à pas, tests, limites : [`docs/LIVE_DEMO.md`](docs/LIVE_DEMO.md)
+- Conception et migration (additive) : [`docs/REALTIME_DESIGN.md`](docs/REALTIME_DESIGN.md) · routes : [`docs/API_CONTRACT_REALTIME.md`](docs/API_CONTRACT_REALTIME.md)
+- E-mails réels de test via n8n : [`n8n/REAL_EMAIL_SETUP.md`](n8n/REAL_EMAIL_SETUP.md)
+- Démarrage : `.\scripts\start_live.ps1`
+

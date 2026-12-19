@@ -1,0 +1,16 @@
+{
+  "event_id": "11111111-1111-4111-8111-111111111111",
+  "idempotency_key": "demo-simulation-key-0001",
+  "event_type": "meeting.tasks_assigned",
+  "mode": "simulation_only",
+  "simulation_only": true,
+  "meeting_id": "demo-meeting-live-001",
+  "meeting_title": "Reunion demo en direct",
+  "recipient": { "name": "Sara", "email": "sara.test@example.invalid" },
+  "subject": "Vos taches suite a la reunion « Reunion demo en direct »",
+  "body_text": "Bonjour Sara,\n\nVoici les taches qui vous ont ete attribuees :\n\n- Preparer le rapport mensuel - echeance : 2026-12-20 [TODO]\n\nVoir mes taches : http://localhost:5173/actions\n\n-- MEETING2ACTION AI",
+  "tasks": [
+    { "action_id": "a-1", "title": "Preparer le rapport mensuel", "due_date": "2026-12-20", "status": "TODO", "overdue": false, "link": "http://localhost:5173/actions" }
+  ],
+  "tasks_url": "http://localhost:5173/actions"
+}

@@ -1,0 +1,387 @@
+{
+  "name": "M2A_MEETING_NOTIFY",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2a-meeting-notify",
+        "responseMode": "responseNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "b0000000-0000-4000-8000-000000000001",
+      "name": "Webhook Meeting Notify",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        380
+      ],
+      "webhookId": "d2d10001-0000-4000-8000-000000000001",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_IN_N8N",
+          "name": "M2A Webhook Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// M2A_MEETING_NOTIFY - validation + decision (no network call here).\n// SAFETY SWITCHES (edit inside n8n only after human approval):\nconst REAL_SEND_ENABLED = false;   // master switch, OFF by default\nconst TEST_RECIPIENTS = [];        // e.g. ['inbox1@example.invalid'] (lowercase)\nconst EVENT_TYPES = ['meeting.tasks_assigned','action.updated','action.submitted','action.approved','action.blocked','action.reminder'];\n\nconst raw = $input.first().json;\nconst b = raw.body ?? raw;\nconst errors = [];\nconst email = String(b?.recipient?.email ?? '').trim().toLowerCase();\nconst emailOk = /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email);\nif (!EVENT_TYPES.includes(b?.event_type)) errors.push('unknown event_type');\nif (!emailOk) errors.push('invalid recipient.email');\nif (!String(b?.subject ?? '').trim()) errors.push('subject missing');\nif (!String(b?.body_text ?? '').trim()) errors.push('body_text missing');\nif (!String(b?.idempotency_key ?? '').trim()) errors.push('idempotency_key missing');\nif (!Array.isArray(b?.tasks) || b.tasks.length === 0) errors.push('tasks missing');\n\nconst store = $getWorkflowStaticData('global');\nstore.sent = store.sent || {};\nconst duplicate = Boolean(b?.idempotency_key && store.sent[b.idempotency_key]);\n\nconst realRequested = b?.mode === 'real_email' && b?.simulation_only === false;\nconst allowed = TEST_RECIPIENTS.map(x => String(x).toLowerCase()).includes(email);\nconst realSend = errors.length === 0 && !duplicate && realRequested && REAL_SEND_ENABLED && allowed;\nlet reason = 'simulation_only';\nif (realRequested && !REAL_SEND_ENABLED) reason = 'n8n REAL_SEND_ENABLED is false';\nelse if (realRequested && !allowed) reason = 'recipient not in n8n TEST_RECIPIENTS';\nelse if (realSend) reason = 'real_email';\n\nreturn [{ json: {\n  valid: errors.length === 0, errors, duplicate, realSend, reason,\n  event_id: b?.event_id ?? null,\n  idempotency_key: b?.idempotency_key ?? null,\n  event_type: b?.event_type ?? null,\n  meeting_id: b?.meeting_id ?? null,\n  recipient_email: email,\n  recipient_name: b?.recipient?.name ?? '',\n  subject: b?.subject ?? '',\n  body_text: b?.body_text ?? '',\n  task_count: Array.isArray(b?.tasks) ? b.tasks.length : 0,\n} }];\n"
+      },
+      "id": "b0000000-0000-4000-8000-000000000002",
+      "name": "Validate and Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a0000000-0000-4000-8000-000000000001",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b0000000-0000-4000-8000-000000000003",
+      "name": "Valid Payload?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, email_sent: false, errors: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "b0000000-0000-4000-8000-000000000004",
+      "name": "Respond 400 Invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a0000000-0000-4000-8000-000000000002",
+              "leftValue": "={{ $json.duplicate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b0000000-0000-4000-8000-000000000005",
+      "name": "Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        920,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, duplicate: true, email_sent: false, simulated: false, idempotency_key: $json.idempotency_key }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b0000000-0000-4000-8000-000000000006",
+      "name": "Respond 200 Duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a0000000-0000-4000-8000-000000000003",
+              "leftValue": "={{ $json.realSend }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b0000000-0000-4000-8000-000000000007",
+      "name": "Real Send Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "M2A Notifications <notifications@example.invalid>",
+        "toEmail": "={{ $json.recipient_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.body_text }}",
+        "options": {}
+      },
+      "id": "b0000000-0000-4000-8000-000000000008",
+      "name": "Send Email (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1400,
+        280
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_IN_N8N",
+          "name": "M2A SMTP (test)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Record the idempotency key ONLY after the e-mail node succeeded.\nconst plan = $('Validate and Plan').first().json;\nconst store = $getWorkflowStaticData('global');\nstore.sent = store.sent || {};\nstore.sent[plan.idempotency_key] = new Date().toISOString();\nconst keys = Object.keys(store.sent);\nif (keys.length > 2000) { keys.sort((a, b) => store.sent[a].localeCompare(store.sent[b])).slice(0, keys.length - 2000).forEach(k => delete store.sent[k]); }\nreturn [{ json: { ok: true, email_sent: true, simulated: false, idempotency_key: plan.idempotency_key, recipient_email: plan.recipient_email, event_type: plan.event_type, task_count: plan.task_count } }];\n"
+      },
+      "id": "b0000000-0000-4000-8000-000000000009",
+      "name": "Mark Sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b0000000-0000-4000-8000-000000000010",
+      "name": "Respond 200 Sent",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1880,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, email_sent: false, error: 'smtp send failed', detail: String($json.error?.message ?? $json.error ?? 'unknown').slice(0, 300) }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "b0000000-0000-4000-8000-000000000011",
+      "name": "Respond 502 Send Failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1640,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, email_sent: false, simulated: true, reason: $json.reason, idempotency_key: $json.idempotency_key, recipient_email: $json.recipient_email, event_type: $json.event_type, task_count: $json.task_count }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b0000000-0000-4000-8000-000000000012",
+      "name": "Respond 200 Simulated",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        520
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Meeting Notify": {
+      "main": [
+        [
+          {
+            "node": "Validate and Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Plan": {
+      "main": [
+        [
+          {
+            "node": "Valid Payload?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Payload?": {
+      "main": [
+        [
+          {
+            "node": "Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Real Send Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Real Send Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Send Email (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Simulated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email (SMTP)": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 502 Send Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sent": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

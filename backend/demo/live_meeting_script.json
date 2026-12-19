@@ -1,0 +1,28 @@
+{
+  "title": "Démo live : rapport, tableau de bord et validation",
+  "participants": [
+    { "name": "Sara", "email": "sara.test@example.invalid", "role": "Analyste" },
+    { "name": "Youssef", "email": "youssef.test@example.invalid", "role": "Développeur" },
+    { "name": "Fatima", "email": "fatima.test@example.invalid", "role": "Responsable qualité" }
+  ],
+  "lines": [
+    { "speaker": "Sara", "text": "Bonjour à tous, merci d'être présents." },
+    { "speaker": "Sara", "text": "Je prépare le rapport mensuel pour le 20 décembre 2026." },
+    { "speaker": "Youssef", "text": "Youssef vérifie le tableau de bord avant la réunion de vendredi." },
+    { "speaker": "Fatima", "text": "Il faudra valider les résultats finaux." },
+    { "speaker": "Sara", "text": "On part sur une publication en janvier." },
+    { "speaker": "Youssef", "text": "Le tableau de bord est bloqué, on attend l'accès aux données." }
+  ],
+  "agent_answers": [
+    { "kind": "assignee", "answer": "Fatima", "answered_by": "Fatima" },
+    { "kind": "deadline", "answer": "Pour le 22 décembre 2026", "answered_by": "Youssef" }
+  ],
+  "spoken_script_for_microphone": [
+    "Bonjour à tous, merci d'être présents.",
+    "Je prépare le rapport mensuel pour le 20 décembre 2026.",
+    "Youssef vérifie le tableau de bord avant la réunion de vendredi.",
+    "Il faudra valider les résultats finaux.",
+    "On part sur une publication en janvier.",
+    "Le tableau de bord est bloqué, on attend l'accès aux données."
+  ]
+}

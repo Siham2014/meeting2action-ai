@@ -41,6 +41,13 @@ def _csv(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def _float_env(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
 class Settings:
     """Paramètres d'exécution du backend."""
 
@@ -102,6 +109,40 @@ class Settings:
             self.llm_timeout_seconds = float(os.environ.get("LLM_TIMEOUT_SECONDS", "30"))
         except ValueError:
             self.llm_timeout_seconds = 30.0
+
+        # --- Réunion en direct (STT local, agent, notifications) -----------
+        # STT_PROVIDER : "faster-whisper" (local, optionnel) ou "none".
+        self.stt_provider = os.environ.get("STT_PROVIDER", "faster-whisper").strip().lower()
+        self.stt_model = os.environ.get("STT_MODEL", "base").strip() or "base"
+        self.stt_device = os.environ.get("STT_DEVICE", "cpu").strip() or "cpu"
+        self.stt_compute_type = os.environ.get("STT_COMPUTE_TYPE", "int8").strip() or "int8"
+        self.stt_language = os.environ.get("STT_LANGUAGE", "fr").strip() or "fr"
+
+        # Analyse incrémentale : anti-rebond et volume minimal de texte neuf.
+        self.live_analysis_debounce_seconds = _float_env("LIVE_ANALYSIS_DEBOUNCE_SECONDS", 8.0)
+        # Délai LLM propre au direct : au-delà, repli immédiat sur les règles.
+        self.live_llm_timeout_seconds = _float_env("LIVE_LLM_TIMEOUT_SECONDS", 60.0)
+        self.live_analysis_min_chars = int(_float_env("LIVE_ANALYSIS_MIN_CHARS", 60))
+
+        # Notifications : "simulation_only" (défaut) ou "real_email".
+        self.notifications_mode = (
+            os.environ.get("NOTIFICATIONS_MODE", "simulation_only").strip().lower()
+        )
+        if self.notifications_mode not in {"simulation_only", "real_email"}:
+            self.notifications_mode = "simulation_only"
+        # Webhook n8n dédié aux e-mails de réunion (vide = aucun appel réseau).
+        self.n8n_notify_webhook_url = os.environ.get("N8N_NOTIFY_WEBHOOK_URL", "").strip() or None
+        # Liste blanche (CSV) des destinataires autorisés en mode real_email.
+        self.notify_allowed_recipients = [
+            item.lower() for item in _csv(os.environ.get("NOTIFY_ALLOWED_RECIPIENTS", ""))
+        ]
+        self.notify_max_attempts = max(1, int(_float_env("NOTIFY_MAX_ATTEMPTS", 3)))
+        self.notify_backoff_seconds = _float_env("NOTIFY_BACKOFF_SECONDS", 1.0)
+        self.notify_timeout_seconds = _float_env("NOTIFY_TIMEOUT_SECONDS", 15.0)
+        # URL publique du front (liens « voir mes tâches » dans les e-mails).
+        self.app_base_url = (
+            os.environ.get("APP_BASE_URL", "http://localhost:5173").strip().rstrip("/")
+        )
 
 
 settings = Settings()

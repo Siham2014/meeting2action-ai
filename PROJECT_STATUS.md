@@ -1,6 +1,6 @@
 # MEETING2ACTION AI — PROJECT_STATUS
 
-**Dernière mise à jour :** 2026-12-06
+**Dernière mise à jour :** 2026-12-19
 **Branche principale :** `main` (base d'intégration : `5b22eee`)
 
 ## Objectif
@@ -120,3 +120,88 @@ Compatibilité vérifiée entre `docs/API_CONTRACT.md`, `backend/app/`, `fronten
 - Demain : verification complete des reunions, actions, validations et rappels
 - Aucun push ni deploiement public
 
+
+---
+
+## Extension « réunion en temps réel » — branche `feature/realtime-meeting-assistant` (2026-12-17)
+
+Non fusionnée dans `main`, non poussée. Conception : `docs/REALTIME_DESIGN.md` ; démo/limites : `docs/LIVE_DEMO.md`.
+
+### Résultats de vérification (exécutés réellement)
+
+| Contrôle | Résultat |
+|---|---|
+| Baseline avant modification (`.venv`) | 180 tests backend OK ; `tsc -b` OK ; `validate_workflows.py` PASS |
+| Suite backend complète après extension | **242 passed** (180 existants + 62 nouveaux) |
+| `n8n/scripts/validate_workflows.py` (workflows existants, inchangés) | PASS |
+| `n8n/scripts/validate_real_email_workflow.py` | PASS (graphe, défauts sûrs, 7 scénarios de décision exécutés sous Node) |
+| `npx tsc -b` / `vite build` | OK / OK |
+| Serveur réel (base temporaire) + `scripts/demo_live_replay.py` | OK : 6 segments, 3 propositions non confirmées, 2 insights, question de l'agent |
+| Captures Chrome headless des écrans Live et Revue sur données réelles | rendu conforme au design existant |
+
+### Vérifications réelles complémentaires (2026-12-17, soir)
+
+- **faster-whisper installé et exécuté pour de vrai** : parole française synthétisée (voix Windows Hortense) → transcription correcte
+  avec indice de noms ; un bug réel a été trouvé et corrigé (incompatibilité faster-whisper 1.2.1 / PyAV 19 → décodage WAV par numpy).
+- **Ollama Qwen 2.5 1.5B exécuté pour de vrai** : 39 s/phrase sur ce poste ; dépassement de délai → repli règles vérifié ; nouveau
+  réglage `LIVE_LLM_TIMEOUT_SECONDS`. Mesures dans `docs/LIVE_DEMO.md` §5 bis.
+- `npm test` : 5 tests des utilitaires audio (rééchantillonnage, WAV, messages d'erreur micro).
+
+### Non vérifié (nécessite votre machine / vos accès)
+
+- Micro physique dans le navigateur (permissions, niveau, découpage sur silences) : la logique n'a pas pu être exercée sans interaction humaine.
+- Envoi d'e-mail réel via n8n Cloud/SMTP : aucun credential disponible, **aucun envoi externe effectué**. Workflow validé localement seulement.
+- Synthèse vocale du navigateur (mode voix) : code écrit, non exercé en navigateur automatisé.
+
+### Garanties conservées
+
+Migration additive (aucune table existante modifiée, aucune base supprimée) ; approbation humaine obligatoire ; `simulation_only` par défaut ;
+workflows `M2A_ACTION_EVENT*` / `M2A_ACTION_REMINDER` inchangés ; extraction `rules`/`llm` inchangée.
+
+---
+
+## Checkpoint — 2026-12-19 (reprise après limite d'usage de l'agent précédent)
+
+Branche inchangée : `feature/realtime-meeting-assistant` (non fusionnée dans `main`, non poussée). Aucune architecture,
+base SQLite, workflow n8n ou design frontend existant n'a été modifié structurellement.
+
+### Vérifications ré-exécutées ce jour (toutes réelles)
+
+| Contrôle | Résultat |
+|---|---|
+| Backend pytest complet (`.venv`) | **243 passed** (242 existants + 1 nouveau test de non-régression) |
+| Frontend `npm test` | **5 passed** (utilitaires audio) |
+| Frontend `npm run build` (`tsc -b && vite build`) | **PASS** (57 modules, gzip JS 87,17 ko) |
+| `n8n/scripts/validate_workflows.py` | **PASS** (3 workflows existants inchangés) |
+| `n8n/scripts/validate_real_email_workflow.py` | **PASS** (graphe, défauts sûrs, 7 scénarios) |
+
+### Deux défauts réels trouvés et corrigés
+
+1. **Mode voix de l'agent coupé net (frontend).** `useAgentVoice` renvoyait un objet recréé à chaque rendu, et le
+   nettoyage d'effet de `LiveRoom` dépendait de cet objet : `speechSynthesis.cancel()` s'exécutait donc à chaque
+   re-rendu — or l'indicateur de niveau micro re-rend la salle plusieurs fois par seconde. Résultat : la question de
+   l'agent lue à voix haute était annulée dès son début. Correctifs : objet du hook mémoïsé (`useMemo`, `isSpeaking`
+   stable via `useCallback`) et annulation uniquement au démontage via une référence.
+2. **Perte d'extraits audio par jokers SQL (backend).** Le dédoublonnage des chunks `/live/audio` interpolait le
+   `client_id` brut dans un motif `LIKE "<id>%"` : un identifiant contenant `%` ou `_` faisait traiter tout extrait
+   au préfixe similaire comme un doublon, en perdant silencieusement la transcription. Correctif : échappement des
+   jokers (`escape="\\"`) + test de non-régression
+   (`test_audio_client_id_sql_wildcards_do_not_swallow_other_chunks`), qui échoue sur le code antérieur.
+
+### Suivi Git et livrables
+
+- Les correctifs ci-dessus sont commités avec leurs tests ; l'historique existant est conservé.
+- Les livrables académiques (`deliverables/` : rapport, présentation, scripts de génération reproductibles) et les
+  consignes `prompts/` sont désormais suivis par Git après vérification (aucun secret détecté).
+- `references/` (PDF de cours externes, ~8,6 Mo, sous droits tiers) est ignoré par `.gitignore` mais **conservé sur
+  disque** ; il alimente les citations du rapport via `deliverables/SOURCES_ET_VALIDATION.md`.
+
+### Reste à faire — nécessite votre décision ou vos accès (non actionnable seul)
+
+- **Micro physique + synthèse vocale dans le navigateur** : validation interactive humaine (déroulé §2 de
+  `docs/LIVE_DEMO.md`). La chaîne audio→Whisper et la logique voix (corrigée ce jour) sont couvertes autrement.
+- **Envoi d'e-mails réels via n8n** : workflow validé hors ligne ; l'envoi exige vos credentials n8n Cloud/SMTP,
+  `M2A_WEBHOOK_TOKEN`, l'interrupteur `REAL_SEND_ENABLED` et votre accord explicite (aucun envoi effectué).
+- **Déploiement public / CI** : non demandé, non réalisé ; aucune poussée, aucun déploiement.
+- **Placeholders académiques** : noms des membres 2 et 3, encadrant à confirmer, remerciements et logos HD
+  (`deliverables/SOURCES_ET_VALIDATION.md` §4).
