@@ -168,10 +168,16 @@ async def post_audio(
         if agent_speaking:
             return {"status": "ignored_agent_speaking", "segments": []}
         clean_id = client_id.strip()[:50]
+        # Les jokers SQL (`%`, `_`) du client_id sont neutralisés : sinon un
+        # identifiant comme « dup% » ferait traiter tout chunk « dup… » en
+        # doublon et perdrait sa transcription.
+        like_pattern = (
+            clean_id.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        )
         already = session.scalar(
             select(TranscriptSegment).where(
                 TranscriptSegment.meeting_id == meeting.id,
-                TranscriptSegment.client_id.like(f"{clean_id}%"),
+                TranscriptSegment.client_id.like(like_pattern, escape="\\"),
             )
         )
         if already is not None:

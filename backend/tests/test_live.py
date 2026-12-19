@@ -140,6 +140,26 @@ def test_audio_is_transcribed_and_chunk_retry_is_idempotent(client):
     assert len(state(client, meeting_id)["segments"]) == 1
 
 
+def test_audio_client_id_sql_wildcards_do_not_swallow_other_chunks(client):
+    """Un client_id contenant `%` ne doit pas masquer les chunks suivants."""
+    fake = FakeStt([
+        "Sara prépare le rapport",
+        "Youssef vérifie le tableau de bord",
+        "Fatima validera les résultats finaux",
+    ])
+    stt.set_provider(fake)
+    meeting_id = make_meeting(client)
+    start_live(client, meeting_id)
+    first = _post_audio(client, meeting_id, "dup%")
+    assert first.json()["status"] == "created"
+    second = _post_audio(client, meeting_id, "dup2")
+    assert second.json()["status"] == "created"
+    third = _post_audio(client, meeting_id, "du_p")
+    assert third.json()["status"] == "created"
+    assert fake.calls == 3
+    assert len(state(client, meeting_id)["segments"]) == 3
+
+
 def test_audio_errors_are_explicit(client):
     stt.set_provider(FakeStt(available=False))
     meeting_id = make_meeting(client)

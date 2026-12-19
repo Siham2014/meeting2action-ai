@@ -22,6 +22,8 @@ frontend/vite.config.d.ts
 *.sqlite
 *.sqlite3
 *.log
+# External course/reference PDFs (kept on disk, not project artifacts)
+references/
 # OS and IDE
 .DS_Store
 .vscode/

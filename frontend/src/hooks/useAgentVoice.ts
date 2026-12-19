@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 /** Synthèse vocale locale du navigateur (voix du système, gratuite, hors ligne selon l'OS). */
 export function useAgentVoice() {
@@ -37,5 +37,13 @@ export function useAgentVoice() {
     setSpeaking(false)
   }, [supported])
 
-  return { supported, speaking, isSpeaking: () => speakingRef.current, speak, cancel }
+  const isSpeaking = useCallback(() => speakingRef.current, [])
+
+  // Identité stable tant que l'état ne change pas : sans cela, chaque rendu du
+  // composant parent recrée l'objet et relance les effets qui en dépendent
+  // (dont le nettoyage qui annulerait la synthèse en cours).
+  return useMemo(
+    () => ({ supported, speaking, speak, cancel, isSpeaking }),
+    [supported, speaking, speak, cancel, isSpeaking],
+  )
 }

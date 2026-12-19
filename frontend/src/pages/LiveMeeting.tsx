@@ -253,7 +253,11 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
     voice.speak(pending.text)
   }, [state, agentMode, status, voice])
 
-  useEffect(() => () => voice.cancel(), [voice])
+  // Annulation uniquement au démontage : la référence évite de dépendre de
+  // l'identité de l'objet `voice` (sinon chaque rendu couperait la voix).
+  const voiceCancelRef = useRef(voice.cancel)
+  voiceCancelRef.current = voice.cancel
+  useEffect(() => () => voiceCancelRef.current(), [])
 
   const transcriptEnd = useRef<HTMLDivElement>(null)
   useEffect(() => { transcriptEnd.current?.scrollIntoView?.({ block: 'nearest' }) }, [state?.segments.length])
