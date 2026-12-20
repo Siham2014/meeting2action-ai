@@ -166,7 +166,7 @@ export function MeetingImport() {
               aria-describedby={errors.transcript ? 'transcript-error' : 'transcript-hint'}
             />
             {errors.transcript && <div id="transcript-error" className="form-error" role="alert">{errors.transcript}</div>}
-            <div id="transcript-hint" className="form-hint">Collez le texte brut de la réunion. L'IA extraira les décisions et actions automatiquement.</div>
+            <div id="transcript-hint" className="form-hint">Collez la transcription. Après l’import, cliquez sur « Extraire les décisions » dans la fiche de la réunion.</div>
           </div>
 
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '8px' }}>
@@ -186,7 +186,7 @@ export function MeetingImport() {
                     <polyline points="17 8 12 3 7 8" />
                     <line x1="12" y1="3" x2="12" y2="15" />
                   </svg>
-                  Importer et analyser
+                  Importer la réunion
                 </>
               )}
             </button>
@@ -230,7 +230,7 @@ export function MeetingImport() {
                 </svg>
                 2. Analyser
               </h4>
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>L'IA extrait les décisions, identifie les responsables et échéances, signale les ambiguïtés.</p>
+              <p style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>L’analyse propose des actions, identifie les responsables et signale les échéances manquantes.</p>
             </div>
             <div>
               <h4 style={{ fontWeight: 600, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
