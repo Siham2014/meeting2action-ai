@@ -19,6 +19,7 @@ export function Dashboard() {
   const loadData = async () => {
     try {
       setLoading(true)
+      setError(null)
       const apiClient = USE_MOCK_MODE ? mockApi : api
 
       const [metricsRes, meetingsRes] = await Promise.all([

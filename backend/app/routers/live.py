@@ -159,6 +159,8 @@ async def post_audio(
     meeting: Meeting = Depends(get_meeting),
     session: Session = Depends(get_session),
 ):
+    if stt.settings.stt_provider == "none":
+        raise DomainError(503, "Transcription audio désactivée")
     data = await request.body()
 
     def work():

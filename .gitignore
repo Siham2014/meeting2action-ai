@@ -17,6 +17,7 @@ coverage/
 frontend/*.tsbuildinfo
 frontend/vite.config.js
 frontend/vite.config.d.ts
+.vercel/
 # Local db and test outputs
 *.db
 *.sqlite

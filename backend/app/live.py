@@ -106,7 +106,7 @@ def start_session(
     agent_enabled: bool = True,
 ) -> tuple[LiveSession, bool]:
     """Démarre (ou récupère) la session ; retourne ``(session, recovered)``."""
-    if not mic_consent:
+    if not mic_consent and settings.stt_provider != "none":
         raise DomainError(
             422,
             "explicit consent is required to start a live meeting "
@@ -119,16 +119,16 @@ def start_session(
         if live.status == "stopped":
             live.status = "active"
             live.ended_at = None
-        live.mic_consent = True
-        live.consent_at = live.consent_at or now
+        live.mic_consent = mic_consent
+        live.consent_at = (live.consent_at or now) if mic_consent else None
         session.commit()
         return live, recovered
     live = LiveSession(
         id=new_id(),
         meeting_id=meeting.id,
         status="active",
-        mic_consent=True,
-        consent_at=now,
+        mic_consent=mic_consent,
+        consent_at=now if mic_consent else None,
         audio_persisted=False,
         agent_enabled=agent_enabled,
         agent_mode=agent_mode,

@@ -1,7 +1,7 @@
 import type { Meeting, Proposal, Action, HistoryEvent, DashboardMetrics, MeetingImportRequest, ProposalUpdateRequest, ProposalApproveRequest, ProposalRejectRequest, ActionStatusUpdateRequest, ActionSubmitRequest, ActionReviewRequest, ApiError } from '../types'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+import { API_BASE_URL, apiHeaders } from './connection'
+const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true'
 const DEMO_ROLE = import.meta.env.VITE_DEMO_ROLE || 'organizer'
 
 const mockDelay = (ms: number = 300) => new Promise(resolve => setTimeout(resolve, ms))
@@ -175,7 +175,7 @@ async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> 
     throw new Error('MOCK_MODE')
   }
 
-  const headers = new Headers(options?.headers)
+  const headers = apiHeaders(options?.headers)
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   if (!headers.has('X-Demo-Role')) headers.set('X-Demo-Role', DEMO_ROLE)
 

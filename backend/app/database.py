@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fastapi import Request
+
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -33,8 +35,11 @@ engine = _build_engine(settings.database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
 
 
-def get_session() -> Session:
+def get_session(request: Request) -> Session:
     """Dépendance FastAPI : une session par requête, commit explicite."""
+    if settings.serverless:
+        yield request.state.session
+        return
     session = SessionLocal()
     try:
         yield session

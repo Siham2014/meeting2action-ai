@@ -272,7 +272,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
   const startSession = () => run(async () => {
     const next = await liveApi.start(meetingId, { mic_consent: consent, agent_mode: startMode, agent_frequency: startFrequency, agent_enabled: true })
     setState(next)
-    if (!(await mic.start())) {
+    if (next.stt.available && !(await mic.start())) {
       showToast({ type: 'warning', title: 'Micro indisponible', message: 'La session reste ouverte en saisie manuelle.', duration: 8000 })
     }
   })
@@ -338,20 +338,20 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
             <div className="rec-controls">
               {session && status === 'active' && <button className="btn btn-secondary" onClick={pause} disabled={busy}>Pause</button>}
               {session && status === 'paused' && <button className="btn btn-primary" onClick={resume} disabled={busy}>Reprendre</button>}
-              {session && status !== 'stopped' && !mic.active && <button className="btn btn-secondary" onClick={enableMic} disabled={busy}>Activer le micro</button>}
+              {state.stt.available && session && status !== 'stopped' && !mic.active && <button className="btn btn-secondary" onClick={enableMic} disabled={busy}>Activer le micro</button>}
               {session && status !== 'stopped' && <button className="btn btn-danger" onClick={stop} disabled={busy}>Arrêter la réunion</button>}
             </div>
           </div>
 
           {(!session || status === 'stopped') && (
             <div className="consent-box">
-              <label className="consent-line">
+              {state.stt.available && <label className="consent-line">
                 <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
                 <span>
                   J'autorise explicitement l'usage du micro pour cette réunion. L'audio est traité en mémoire par le moteur
                   local et <strong>n'est jamais enregistré</strong> ; seule la transcription texte est conservée.
                 </span>
-              </label>
+              </label>}
               <div className="start-options">
                 <label>Agent&nbsp;
                   <select className="form-input" value={startMode} onChange={e => setStartMode(e.target.value as AgentMode)}>
@@ -363,14 +363,14 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
                     <option value="low">Faible</option><option value="normal">Normale</option><option value="high">Élevée</option>
                   </select>
                 </label>
-                <button className="btn btn-primary" disabled={!consent || busy} onClick={startSession}>
+                <button className="btn btn-primary" disabled={(state.stt.available && !consent) || busy} onClick={startSession}>
                   {status === 'stopped' ? 'Rouvrir la réunion' : 'Démarrer la réunion'}
                 </button>
               </div>
             </div>
           )}
 
-          {session && status !== 'stopped' && !mic.active && !mic.error && (
+          {state.stt.available && session && status !== 'stopped' && !mic.active && !mic.error && (
             <p className="form-hint">Le micro n'est pas actif (nouvelle page ou reprise de session) : cliquez sur « Activer le micro » — le navigateur redemandera votre autorisation.</p>
           )}
           {mic.error && <div className="notice notice-warning" role="alert">{mic.error}</div>}

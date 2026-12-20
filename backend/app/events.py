@@ -137,7 +137,7 @@ def _safe_send(
         _transport.send(url, payload, settings.n8n_timeout_seconds, headers)
         logger.info("n8n event emitted: %s", payload.get("event_type"))
     except Exception as exc:  # noqa: BLE001 - on n'échoue jamais sur n8n
-        error_message = str(exc)
+        error_message = str(exc).replace(url, "[REDACTED]")
         if token:
             error_message = error_message.replace(token, "[REDACTED]")
         logger.warning(

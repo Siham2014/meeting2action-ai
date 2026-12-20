@@ -36,6 +36,7 @@ export function Header({ onMenuClick }: HeaderProps) {
         <h1 className="header-title">MEETING2ACTION AI</h1>
       </div>
       <div className="header-actions">
+        {import.meta.env.PROD ? <small>Démo · Utilisez des données fictives</small> :
         <button
           className={`btn btn-sm ${isMockMode ? 'btn-warning' : 'btn-secondary'}`}
           onClick={handleMockToggle}
@@ -47,7 +48,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             <path d="M12 17v4" />
           </svg>
           {isMockMode ? 'Mock' : 'API'}
-        </button>
+        </button>}
       </div>
     </header>
   )

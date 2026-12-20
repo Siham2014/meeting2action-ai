@@ -4,11 +4,11 @@ import type {
 } from '../types/live'
 
 // Le jeton n8n n'existe QUE côté backend : le navigateur n'appelle jamais n8n.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
+import { API_BASE_URL, apiHeaders } from './connection'
 const DEMO_ROLE = import.meta.env.VITE_DEMO_ROLE || 'organizer'
 
 async function req<T>(path: string, init: RequestInit = {}, json = true): Promise<T> {
-  const headers = new Headers(init.headers)
+  const headers = apiHeaders(init.headers)
   if (json && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   headers.set('X-Demo-Role', DEMO_ROLE)
   let response: Response

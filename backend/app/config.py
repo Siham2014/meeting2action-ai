@@ -57,9 +57,9 @@ class Settings:
         self.app_name = "MEETING2ACTION AI — Backend"
         self.version = "0.1.0"
 
-        # Base SQLite locale (aucune base externe requise).
+        self.serverless = bool(os.environ.get("VERCEL"))
         default_db = f"sqlite:///{(BACKEND_DIR / 'data' / 'meeting2action-app.db').as_posix()}"
-        self.database_url = os.environ.get("DATABASE_URL", default_db)
+        self.database_url = "sqlite://" if self.serverless else os.environ.get("DATABASE_URL", default_db)
 
         # CORS : origines explicites, jamais de wildcard en production.
         raw_origins = os.environ.get("CORS_ORIGINS", "")
@@ -143,6 +143,22 @@ class Settings:
         self.app_base_url = (
             os.environ.get("APP_BASE_URL", "http://localhost:5173").strip().rstrip("/")
         )
+
+        # Déploiement de démonstration en ligne : si la base est vide au
+        # démarrage, un jeu fictif idempotent est créé (voir app/seed.py).
+        # Uniquement destiné au runtime serverless ; jamais actif en local.
+        self.seed_demo_data = (
+            os.environ.get("SEED_DEMO_DATA", "").strip().lower() in {"1", "true", "yes"}
+        )
+
+        if self.serverless:
+            self.cors_origins = [self.app_base_url] if self.app_base_url.startswith("https://") else []
+            self.notifications_mode = "simulation_only"
+            self.n8n_notify_webhook_url = None
+            self.n8n_webhook_url = None
+            self.stt_provider = "none"
+            self.extraction_mode = "rules"
+            self.llm_provider = "stub"
 
 
 settings = Settings()

@@ -27,6 +27,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 logger = logging.getLogger("meeting2action")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 DESCRIPTION = """
 MEETING2ACTION AI — API du MVP « réunion → propositions → validation humaine
@@ -64,9 +65,20 @@ TAGS_METADATA = [
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if settings.serverless:
+        yield
+        return
     init_db()
+    if settings.seed_demo_data:
+        # Déploiement public : base vide → jeu de démonstration fictif
+        # (idempotent ; aucune base locale n'est concernée).
+        from .database import SessionLocal
+        from .seed import seed_demo_if_needed
+
+        with SessionLocal() as session:
+            seed_demo_if_needed(session)
     if settings.n8n_webhook_url:
-        logger.info("n8n webhook enabled: %s", settings.n8n_webhook_url)
+        logger.info("n8n webhook enabled")
     else:
         logger.info("n8n webhook disabled (N8N_WEBHOOK_URL not set)")
     yield
@@ -79,6 +91,11 @@ app = FastAPI(
     openapi_tags=TAGS_METADATA,
     lifespan=lifespan,
 )
+
+if settings.serverless:
+    from .workspace import workspace_request
+
+    app.middleware("http")(workspace_request)
 
 app.add_middleware(
     CORSMiddleware,

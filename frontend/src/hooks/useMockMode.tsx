@@ -9,6 +9,7 @@ const MockModeContext = createContext<MockModeContextType | undefined>(undefined
 
 export function MockModeProvider({ children }: { children: ReactNode }) {
   const [isMockMode, setIsMockMode] = useState(() => {
+    if (import.meta.env.PROD) return false
     const stored = localStorage.getItem('mockMode')
     if (stored !== null) return stored === 'true'
     return import.meta.env.VITE_USE_MOCK === 'true'
