@@ -20,7 +20,7 @@ from difflib import SequenceMatcher
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import extraction, llm_extraction, services
+from . import extraction, llm_extraction, services, voice_context
 from .config import settings
 from .enums import EventType, ProposalStatus
 from .errors import ConflictError, DomainError
@@ -443,6 +443,8 @@ def analyze(
         session.commit()
 
         items, engine, error = _run_extraction(text, participants)
+        if live.agent_mode == "voice":
+            items = [item for item in items if not voice_context.description(item.source_quote)]
         new_count, merged = _store_proposals(session, meeting, items, fresh, participants, engine)
         insight_count = _detect_insights(session, meeting, fresh)
 

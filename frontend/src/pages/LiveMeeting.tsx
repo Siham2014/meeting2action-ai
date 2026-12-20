@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { spokenOwner } from '../lib/voiceAnswer'
 import { api } from '../api'
 import { liveApi } from '../api/live'
 import { useToast } from '../components/ToastContainer'
@@ -115,7 +116,7 @@ function LiveSetup() {
 
 /* ------------------------------------------------------------------ salle live */
 
-interface QueuedChunk { chunk: MicChunk; clientId: string; tries: number }
+interface QueuedChunk { chunk: MicChunk; clientId: string; tries: number; questionId?: string }
 
 function formatClock(iso: string): string {
   const date = new Date(iso)
@@ -144,7 +145,8 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
   const drainingRef = useRef(false)
   const counterRef = useRef(0)
   const runIdRef = useRef(Math.random().toString(36).slice(2, 8))
-  const spokenRef = useRef<Set<string>>(new Set())
+  const newQuestion = useRef<string | null>(null)
+  const replyWindow = useRef({ id: '', until: 0 })
   const analyzingRef = useRef(false)
 
   const refresh = useCallback(async () => {
@@ -184,9 +186,15 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
           setConnection('ok')
           setSttNotice(null)
           const pending = stateRef.current?.questions.find(q => q.status === 'pending')
-          const spoken = result.segments[0]
-          if (spoken && pending && stateRef.current?.session?.agent_mode === 'voice' && spokenRef.current.has(pending.id)) {
-            await answerQuestion(pending, spoken.text, spoken.speaker || 'Participant (voix)')
+          const current = stateRef.current
+          if (pending && item.questionId === pending.id && pending.kind === 'assignee'
+              && current?.session?.agent_mode === 'voice' && current.session.agent_enabled
+              && current.session.status === 'active') {
+            const reply = result.segments.map(segment => segment.text).join(' ')
+            if (spokenOwner(reply, current.participants)) {
+              replyWindow.current.until = 0
+              await answerQuestion(pending, reply, result.segments[0]?.speaker || 'Participant (voix)')
+            }
           }
           if (result.segments.length) void refresh()
         } catch (err) {
@@ -213,7 +221,8 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
     onChunk: chunk => {
       counterRef.current += 1
       if (queueRef.current.length >= 20) queueRef.current.shift()
-      queueRef.current.push({ chunk, clientId: `${runIdRef.current}-${counterRef.current}`, tries: 0 })
+      const { id, until } = replyWindow.current
+      queueRef.current.push({ chunk, questionId: Date.now() < until ? id : undefined, clientId: `${runIdRef.current}-${counterRef.current}`, tries: 0 })
       setUploadBacklog(queueRef.current.length)
       void drain()
     },
@@ -238,19 +247,22 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
       analyzingRef.current = true
       try {
         const result = await liveApi.analyze(meetingId, false)
+        if (result.question && agentMode === 'voice') newQuestion.current = result.question.id
         if (result.analysis.status === 'ran' || result.question) await refresh()
       } catch { /* le prochain tour réessaiera */ } finally { analyzingRef.current = false }
     }, 5000)
     return () => window.clearInterval(timer)
-  }, [status, meetingId, refresh])
+  }, [status, meetingId, refresh, agentMode])
 
   /* --- agent vocal : lit les nouvelles questions à voix haute --- */
   useEffect(() => {
     if (!state?.session || agentMode !== 'voice' || !state.session.agent_enabled || status !== 'active') return
     const pending = state.questions.find(q => q.status === 'pending')
-    if (!pending || spokenRef.current.has(pending.id)) return
-    spokenRef.current.add(pending.id)
-    voice.speak(pending.text)
+    if (!pending || pending.id !== newQuestion.current || pending.kind !== 'assignee') return
+    newQuestion.current = null
+    if (voice.supported) voice.speak(pending.text, () => {
+      replyWindow.current = { id: pending.id, until: Date.now() + 20000 }
+    })
   }, [state, agentMode, status, voice])
 
   // Annulation uniquement au démontage : la référence évite de dépendre de
@@ -294,7 +306,10 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
       await liveApi.addSegment(meetingId, { client_id: `${runIdRef.current}-m${counterRef.current}`, text, speaker: manualSpeaker || null })
       setManualText('')
       await refresh()
-      void liveApi.analyze(meetingId, false).then(refresh).catch(() => undefined)
+      void liveApi.analyze(meetingId, false).then(result => {
+        if (result.question && agentMode === 'voice') newQuestion.current = result.question.id
+        return refresh()
+      }).catch(() => undefined)
     })
   }
 

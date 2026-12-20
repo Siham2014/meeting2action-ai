@@ -14,12 +14,12 @@ Garanties :
 from __future__ import annotations
 
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import extraction, services
+from . import extraction, services, voice_context
 from .enums import EventType, ProposalStatus
 from .errors import ConflictError, DomainError
 from .live import fold
@@ -58,7 +58,7 @@ def _asked_counts(session: Session, meeting_id: str) -> dict[tuple[str | None, s
     return {(pid, kind): count for pid, kind, count in rows}
 
 
-def maybe_ask(session: Session, meeting: Meeting, live: LiveSession) -> AgentQuestion | None:
+def maybe_ask(session: Session, meeting: Meeting, live: LiveSession, *, since: datetime | None = None) -> AgentQuestion | None:
     """Retourne une nouvelle question en attente si, et seulement si, elle est justifiée."""
     if not live.agent_enabled or live.status != "active":
         return None
@@ -67,13 +67,9 @@ def maybe_ask(session: Session, meeting: Meeting, live: LiveSession) -> AgentQue
     questions = list(
         session.scalars(select(AgentQuestion).where(AgentQuestion.meeting_id == meeting.id))
     )
-    if any(q.status == "pending" for q in questions):
-        return None
-    if len(questions) >= max_total:
-        return None
-    last = ensure_utc(live.last_question_at)
-    if last and utcnow() - last < timedelta(seconds=gap):
-        return None
+    voice = live.agent_mode == "voice"
+    if voice:
+        gap, max_total = max(60, gap), min(4, max_total)
 
     counts = _asked_counts(session, meeting.id)
     metas = {
@@ -91,12 +87,47 @@ def maybe_ask(session: Session, meeting: Meeting, live: LiveSession) -> AgentQue
         .order_by(Proposal.position)
     ).all()
 
-    for wanted in ("assignee", "deadline", "confirm"):
+    if voice:
+        # An explanation of a product is not an assignment. A role only
+        # suggests an owner for explicit commitments in the same domain.
+        owner = voice_context.technical_owner(session, meeting)
+        changed = False
+        for proposal in proposals:
+            meta = metas.get(proposal.id)
+            quote = proposal.source_quote
+            if (not owner or not meta or not meta.segment_id or meta.kind in {"decision", "blocker"}
+                    or proposal.assignee or re.search(r"\bje\b", fold(quote))
+                    or not voice_context.needs_spoken_owner(quote)
+                    or not voice_context.TECHNICAL.search(fold(quote))
+                    or extraction.find_assignees(quote, list(meeting.participants or []))):
+                continue
+            _set_field(session, proposal, "agent", assignee=owner, needs_clarification=True)
+            meta.uncertainty = "Responsable proposé d’après le rôle technique, à vérifier"
+            for q in questions:
+                if q.proposal_id == proposal.id and q.status == "pending" and q.kind == "assignee":
+                    q.status, q.answered_at = "dismissed", utcnow()
+            changed = True
+        if changed:
+            session.commit()
+
+    if any(q.status == "pending" for q in questions) or len(questions) >= max_total:
+        return None
+    last = ensure_utc(live.last_question_at)
+    if last and utcnow() - last < timedelta(seconds=gap):
+        return None
+
+    for wanted in (("assignee",) if voice else ("assignee", "deadline", "confirm")):
         for proposal in proposals:
             meta = metas.get(proposal.id)
             if meta is None:
                 continue
-            if counts.get((proposal.id, wanted), 0) >= MAX_ASKS_PER_TARGET:
+            if voice and (not voice_context.needs_spoken_owner(proposal.source_quote)
+                          or not meta.segment_id
+                          or meta.kind in {"decision", "blocker"}
+                          or (since and ensure_utc(proposal.created_at) < since)
+                          or (last and ensure_utc(proposal.created_at) <= last)):
+                continue
+            if counts.get((proposal.id, wanted), 0) >= (1 if voice else MAX_ASKS_PER_TARGET):
                 continue
             if wanted == "assignee" and proposal.assignee:
                 continue
@@ -134,7 +165,8 @@ def _set_field(session, proposal: Proposal, actor: str, **changes) -> None:
         proposal=proposal,
         old_status=proposal.status,
         new_status=proposal.status,
-        comment="clarified by participant answer: " + ", ".join(changes),
+        comment=("technical role suggestion: " if actor == "agent" else "clarified by participant answer: ")
+        + ", ".join(changes),
     )
 
 

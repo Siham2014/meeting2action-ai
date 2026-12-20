@@ -15,7 +15,7 @@ from ..database import get_session
 from ..deps import get_meeting
 from ..errors import DomainError, NotFoundError
 from ..live_models import AgentQuestion, TranscriptSegment
-from ..models import Meeting
+from ..models import Meeting, utcnow
 from ..roles import READ_DEPENDENCY, REVIEW_DEPENDENCY
 
 router = APIRouter(prefix="/api/meetings/{meeting_id}/live", tags=["live"])
@@ -212,9 +212,15 @@ async def post_audio(
 def analyze(payload: AnalyzeIn, meeting: Meeting = Depends(get_meeting),
             session: Session = Depends(get_session)):
     current = live.require_live(session, meeting.id)
+    started = utcnow()
     result = live.analyze(session, meeting, current, force=payload.force,
                           segment_ids=payload.segment_ids)
-    question = agent.maybe_ask(session, meeting, current)
+    # Polling must not recycle old suggestions into spoken interruptions.
+    question = None
+    if current.agent_mode != "voice" or result["status"] == "ran" or (
+        payload.force and result.get("reason") == "no_new_segments"
+    ):
+        question = agent.maybe_ask(session, meeting, current, since=None if payload.force else started)
     return {"analysis": result, "question": live.question_view(question) if question else None}
 
 
