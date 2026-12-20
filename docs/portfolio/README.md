@@ -8,7 +8,7 @@ Une réunion se termine avec une décision, mais qui en est responsable et quand
 
 Le tableau de bord met en évidence les blocages et les échéances. La personne assignée peut soumettre une preuve de réalisation. Le responsable de la revue accepte le résultat ou demande une correction. L'historique conserve ces transitions.
 
-**Architecture.** React et TypeScript communiquent avec FastAPI via HTTPS. En local, le navigateur convertit les échantillons audio en WAV mono à 16 kHz. faster-whisper produit le texte. Ollama exécute Qwen 2.5 1.5B pour proposer des actions structurées, puis les règles métier contrôlent leur cohérence. Les événements n8n sont facultatifs.
+**Architecture.** React et TypeScript communiquent avec FastAPI via HTTPS. En local, le navigateur convertit les échantillons audio en WAV mono à 16 kHz. faster-whisper produit le texte. Ollama exécute Qwen 2.5 1.5B pour proposer des actions structurées, puis les règles métier contrôlent leur cohérence. Après sauvegarde, FastAPI transmet à n8n Cloud les créations, blocages, soumissions et approbations. Chaque blocage ou soumission déclenche aussi un rappel simulé. La revue finale permet de simuler une notification par responsable. Deux confirmations identiques ont produit une seule exécution de notification pendant le test en ligne. Aucun e-mail réel n’a été envoyé.
 
 **Défi et résultat.** Les fonctions Vercel ne partageaient pas leurs fichiers SQLite temporaires. La démo utilise désormais des instantanés privés par navigateur et vérifie la version avant chaque remplacement. Le parcours testé en ligne va de la création d'une réunion à l'approbation finale. La démo utilise la saisie texte et les règles déterministes. Utiliser uniquement des données fictives.
 
@@ -20,7 +20,7 @@ Meeting notes often record a decision without an owner or deadline. MEETING2ACTI
 
 The dashboard highlights blockers and due dates. Assignees submit evidence of completion, and reviewers accept the work or request changes. A timeline records each transition.
 
-**Architecture.** A React and TypeScript client calls FastAPI over HTTPS. The local audio pipeline converts browser samples to 16 kHz mono WAV for faster-whisper. Ollama runs Qwen 2.5 1.5B to suggest structured tasks. Application rules check the output before human review. Optional n8n workflows handle downstream events.
+**Architecture.** A React and TypeScript client calls FastAPI over HTTPS. The local audio pipeline converts browser samples to 16 kHz mono WAV for faster-whisper. Ollama runs Qwen 2.5 1.5B to suggest structured tasks. Application rules check the output before human review. After a save, FastAPI sends creation, blocking, submission and final approval events to n8n Cloud. Blocking and submission also trigger simulated reminders. In a live test, two identical notification requests produced one workflow execution. Email delivery is disabled.
 
 **Challenge and outcome.** Independent serverless instances could lose track of meetings between requests. Private, version-checked SQLite snapshots now preserve each browser's demo workspace. Online tests covered creation through final approval, including a separate live text session with clarification. The public demo uses deterministic rules and manual input. Use fictional data only.
 

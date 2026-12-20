@@ -246,7 +246,8 @@ def approve_proposal(session, proposal: Proposal, payload: ApproveIn) -> Action:
     )
     session.commit()
 
-    events.emit_event(
+    events.queue_event(
+        session,
         events.build_payload(
             "action.created",
             meeting_id=action.meeting_id,
@@ -309,7 +310,8 @@ def change_action_status(session, action: Action, payload: StatusUpdateIn) -> Ac
     session.commit()
 
     if target == ActionStatus.BLOCKED:
-        events.emit_event(
+        events.queue_event(
+            session,
             events.build_payload(
                 "action.blocked",
                 meeting_id=action.meeting_id,
@@ -341,7 +343,8 @@ def submit_action(session, action: Action, payload: SubmitIn) -> Action:
     )
     session.commit()
 
-    events.emit_event(
+    events.queue_event(
+        session,
         events.build_payload(
             "action.submitted",
             meeting_id=action.meeting_id,
@@ -381,7 +384,8 @@ def review_action(session, action: Action, payload: ReviewIn) -> Action:
     session.commit()
 
     if approved:
-        events.emit_event(
+        events.queue_event(
+            session,
             events.build_payload(
                 "action.approved",
                 meeting_id=action.meeting_id,

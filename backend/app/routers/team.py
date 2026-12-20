@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Literal
+from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
@@ -95,7 +96,10 @@ def _ensure_seeded(session: Session, meeting: Meeting) -> list[MeetingParticipan
     added = False
     for name in meeting.participants or []:
         if name.strip() and name.strip().lower() not in known:
-            session.add(MeetingParticipant(id=new_id(), meeting_id=meeting.id,
+            # GET requests do not persist a serverless snapshot. Recreate the
+            # same initial participant ID when PATCH opens a fresh copy.
+            participant_id = str(uuid5(NAMESPACE_URL, f"m2a:{meeting.id}:{name.strip().lower()}"))
+            session.add(MeetingParticipant(id=participant_id, meeting_id=meeting.id,
                                            full_name=name.strip(), created_at=utcnow(),
                                            updated_at=utcnow()))
             known.add(name.strip().lower())
@@ -190,6 +194,7 @@ def patch_participant(participant_id: str, payload: ParticipantPatch,
                dependencies=[REVIEW_DEPENDENCY], summary="Retirer un participant")
 def delete_participant(participant_id: str, meeting: Meeting = Depends(get_meeting),
                        session: Session = Depends(get_session)):
+    _ensure_seeded(session, meeting)
     record = _get_participant(session, meeting, participant_id)
     has_tasks = session.scalar(select(Action.id).where(Action.meeting_id == meeting.id,
                                                        Action.assignee == record.full_name).limit(1))

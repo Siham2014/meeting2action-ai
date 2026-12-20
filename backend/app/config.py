@@ -151,11 +151,24 @@ class Settings:
             os.environ.get("SEED_DEMO_DATA", "").strip().lower() in {"1", "true", "yes"}
         )
 
+        self.n8n_reminder_url = None
         if self.serverless:
             self.cors_origins = [self.app_base_url] if self.app_base_url.startswith("https://") else []
             self.notifications_mode = "simulation_only"
             self.n8n_notify_webhook_url = None
             self.n8n_webhook_url = None
+            # No arbitrary destinations, redirects or unauthenticated fallback.
+            instance = os.environ.get("N8N_INSTANCE_URL", "").strip().rstrip("/")
+            if instance == "https://siham-alyassoul2004.app.n8n.cloud" and self.n8n_webhook_token:
+                self.n8n_webhook_header_name = "X-M2A-Webhook-Token"
+                self.n8n_webhook_url = instance + "/webhook/m2a-action-event"
+                if os.environ.get("M2A_DEMO_WEBHOOK") == "1":
+                    self.n8n_webhook_url += "-demo"
+                self.n8n_reminder_url = instance + "/webhook/m2a-action-reminder"
+                self.n8n_notify_webhook_url = instance + "/webhook/m2a-meeting-notify"
+                self.notify_max_attempts = 1
+                self.notify_timeout_seconds = 18
+                self.n8n_timeout_seconds = 18
             self.stt_provider = "none"
             self.extraction_mode = "rules"
             self.llm_provider = "stub"

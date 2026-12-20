@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "env": { "M2A_STORE_ID": "store_kP9xK1NGjaQcIl2s", "APP_BASE_URL": "https://meeting2action-ai.vercel.app" },
+  "env": {
+    "M2A_STORE_ID": "store_kP9xK1NGjaQcIl2s",
+    "APP_BASE_URL": "https://meeting2action-ai.vercel.app",
+    "N8N_INSTANCE_URL": "https://siham-alyassoul2004.app.n8n.cloud"
+  },
   "builds": [
     {
       "src": "api/index.py",

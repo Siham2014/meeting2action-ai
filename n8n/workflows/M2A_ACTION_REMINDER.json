@@ -4,6 +4,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
+        "authentication": "headerAuth",
         "path": "m2a-action-reminder",
         "responseMode": "responseNode",
         "options": {}

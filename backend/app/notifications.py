@@ -245,7 +245,17 @@ def _deliver(payload: dict) -> tuple[int, str, int]:
     for attempt in range(1, settings.notify_max_attempts + 1):
         try:
             status, text = _transport.post(url, payload, headers, settings.notify_timeout_seconds)
-            if status < 400:
+            if settings.serverless:
+                if status != 200:
+                    raise NotifyError(f"n8n HTTP {status}", retryable=False)
+                ack = json.loads(text)
+                if not (isinstance(ack, dict) and ack.get("ok") is True
+                        and ack.get("simulated") is True and ack.get("email_sent") is False
+                        and ack.get("idempotency_key") == payload["idempotency_key"]):
+                    raise NotifyError("Simulation non confirmée", retryable=False)
+                # Never persist webhook request headers or arbitrary provider output.
+                return status, json.dumps({"ok": True, "simulated": True, "email_sent": False}), attempt
+            if 200 <= status < 300:
                 return status, text, attempt
             retryable = status in {408, 429} or status >= 500
             last_error = f"HTTP {status}: {text[:300]}"
@@ -254,7 +264,7 @@ def _deliver(payload: dict) -> tuple[int, str, int]:
         except NotifyError:
             raise
         except Exception as exc:  # noqa: BLE001 - réseau, timeout…
-            last_error = str(exc)
+            last_error = type(exc).__name__ if settings.serverless else str(exc)
         if attempt < settings.notify_max_attempts:
             time.sleep(settings.notify_backoff_seconds * (2 ** (attempt - 1)))
     raise NotifyError(f"échec après {settings.notify_max_attempts} tentatives: {last_error}")
@@ -349,6 +359,8 @@ def _send_one(session: Session, meeting: Meeting, preview: dict) -> dict:
         session.commit()
         return _result(log)
 
+    if settings.serverless:
+        session.info["reserve_notification"]()
     try:
         status, text, attempts = _deliver(payload)
         log.attempts = attempts
@@ -366,7 +378,7 @@ def _send_one(session: Session, meeting: Meeting, preview: dict) -> dict:
         log.attempts = settings.notify_max_attempts if exc.retryable else max(log.attempts, 1)
         log.status = "failed"
         log.error = _redact(str(exc))
-        logger.warning("notification failed for %s: %s", preview["name"], log.error)
+        logger.warning("notification failed: %s", log.error)
     session.commit()
     return _result(log)
 

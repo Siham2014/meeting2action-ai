@@ -13,6 +13,7 @@ Comportement :
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
 import uuid
@@ -145,6 +146,57 @@ def _safe_send(
             payload.get("event_type"),
             error_message,
         )
+
+
+def queue_event(session, payload: dict) -> None:
+    """A serverless SQLite commit is private until the Blob write succeeds."""
+    if not settings.serverless:
+        emit_event(payload)
+    elif settings.n8n_webhook_url and "outgoing" in session.info:
+        session.info["outgoing"].append(payload)
+
+
+async def dispatch_saved(client, outgoing: list[dict]) -> str:
+    """Await the simulation acknowledgement before the function can be frozen."""
+    if not settings.n8n_webhook_token or not settings.n8n_webhook_url:
+        return "disabled"
+    headers = {settings.n8n_webhook_header_name: settings.n8n_webhook_token}
+    results = []
+    for payload in outgoing:
+        kind = payload["event_type"]
+        requests = [(kind, settings.n8n_webhook_url, payload)]
+        status = {"action.blocked": "BLOCKED", "action.submitted": "IN_REVIEW"}.get(kind)
+        if status and settings.n8n_reminder_url:
+            item = {k: payload[k] for k in ("meeting_id", "assignee", "title", "due_date")}
+            item.update(id=payload["action_id"], status=status)
+            requests.append(("reminder", settings.n8n_reminder_url, {
+                "reference_date": payload["occurred_at"][:10], "items": [item],
+            }))
+
+        async def deliver(label, url, body):
+            code = None
+            try:
+                response = await client.post(url, json=body, headers=headers,
+                                             timeout=settings.n8n_timeout_seconds,
+                                             follow_redirects=False)
+                code = response.status_code
+                response.raise_for_status()
+                ack = response.json()
+                ok = (isinstance(ack, dict) and ack.get("status") == "ok"
+                      and ack.get("email_sent") is False)
+                if label == "reminder":
+                    ok = ok and ack.get("reminders_count") == 1
+                else:
+                    ok = ok and ack.get("event_id") == payload["event_id"] and ack.get("event_type") == kind
+            except (httpx.HTTPError, ValueError, TypeError):
+                ok = False
+            logger.log(logging.INFO if ok else logging.WARNING,
+                       "n8n %s event=%s status=%s confirmed=%s", label,
+                       payload["event_id"], code, ok)
+            return f"{label}={'ok' if ok else 'failed'}"
+
+        results.extend(await asyncio.gather(*(deliver(*args) for args in requests)))
+    return ", ".join(results)
 
 
 def emit_event(payload: dict) -> None:

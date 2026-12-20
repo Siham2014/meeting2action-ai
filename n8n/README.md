@@ -6,6 +6,10 @@ Automatisation de suivi et de notification simulée pour **MEETING2ACTION AI**, 
 
 ---
 
+## Instance Cloud actuelle
+
+Les quatre workflows nécessitent le même identifiant Header Auth avant publication. Voir [la configuration de production](../docs/DEPLOYMENT.md#n8n-cloud) pour les chemins, les essais, les limites et la désactivation SMTP. Les exemples de requêtes sans authentification doivent recevoir un refus sur cette instance.
+
 ## Contenu du dossier `n8n/`
 
 - `workflows/M2A_ACTION_EVENT.json` — Workflow principal **`M2A_ACTION_EVENT`** :

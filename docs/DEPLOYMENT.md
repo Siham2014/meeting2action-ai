@@ -1,4 +1,4 @@
-﻿# Déploiement de la démonstration
+# Déploiement de la démonstration
 
 Les deux projets **existants** du compte sihama sont liés séparément. Déployer depuis chaque dossier lié avec Vercel CLI. Vérifier le nom avec `vercel project inspect` avant toute publication. GitHub ne déclenche pas automatiquement le déploiement du frontend.
 
@@ -13,8 +13,25 @@ La version historique 5ko8a5v32 appelait localhost. La version intermédiaire ut
 
 - Vite utilise uniquement /api en production. Le proxy HTTPS précède la réécriture SPA. En développement, le proxy Vite dessert le serveur FastAPI local sur le port 8000.
 - FastAPI détecte VERCEL. M2A_STORE_ID désigne le stockage privé du projet. BLOB_READ_WRITE_TOKEN provient uniquement de la liaison Vercel Blob côté serveur. APP_BASE_URL doit correspondre au domaine HTTPS public pour CORS. SEED_DEMO_DATA=true initialise le modèle fictif. Utiliser DEMO_DEFAULT_ROLE=organizer pour les essais.
-- La démo impose les règles déterministes, STT désactivé et simulation des notifications. Aucun envoi n8n depuis le déploiement public. En environnement local contrôlé, utiliser un webhook HTTPS de simulation avec Header Auth, N8N_WEBHOOK_TOKEN côté serveur et NOTIFICATIONS_MODE=simulation_only. Laisser N8N_NOTIFY_WEBHOOK_URL vide. Ne jamais mettre de jeton dans VITE_*.
+- La démo utilise les règles, la saisie manuelle et la simulation. Les actions et notifications sont transmises à n8n Cloud. Ne saisir que des données fictives, y compris les adresses. Les exécutions peuvent conserver des données dans n8n.
 - Les fichiers .env, données locales, caches et dépendances générées sont exclus des déploiements. Ne jamais transférer les bases locales vers la démo.
+
+## n8n Cloud
+
+Instance [siham-alyassoul2004](https://siham-alyassoul2004.app.n8n.cloud). Les quatre déclencheurs POST utilisent Header Auth avec X-M2A-Webhook-Token. Le secret partagé est uniquement dans le gestionnaire d’identifiants n8n et dans N8N_WEBHOOK_TOKEN (variable sensible Production du projet backend). Ne jamais le mettre dans le frontend, les captures ou un export JSON. En cas de rotation, mettre à jour les deux côtés puis redéployer le backend.
+
+| Workflow | Chemin de production | Déclenchement |
+| --- | --- | --- |
+| M2A_ACTION_EVENT | /webhook/m2a-action-event | Création, blocage, soumission, approbation finale |
+| M2A_ACTION_EVENT_DEMO | /webhook/m2a-action-event-demo | Test isolé avec M2A_DEMO_WEBHOOK=1 uniquement |
+| M2A_ACTION_REMINDER | /webhook/m2a-action-reminder | Un lot lors du blocage ou de la soumission, sans planification périodique |
+| M2A_MEETING_NOTIFY | /webhook/m2a-meeting-notify | Revue finale, choix des destinataires et confirmation explicite |
+
+Le serveur autorise uniquement l’instance indiquée par N8N_INSTANCE_URL dans backend/vercel.json et la liste autorisée dans config.py. Sans jeton, les appels sont désactivés. Les variables locales N8N_WEBHOOK_URL et N8N_NOTIFY_WEBHOOK_URL ne remplacent pas cette configuration Vercel. Sur cette instance, le nœud SMTP est désactivé et sans identifiant. Après réimport du modèle de notification, le désactiver avant publication, garder REAL_SEND_ENABLED à false et la liste vide.
+
+Les actions sont enregistrées avant transmission. Contrôler X-M2A-Delivery, les journaux Vercel et l’historique des exécutions n8n. Un échec n’annule pas une action validée. Il n’y a pas de file de rattrapage durable. Le backend réserve la clé de notification dans Blob avant l’appel et refuse un second envoi identique déjà terminé ou en attente. En cas d’interruption après réservation, vérifier les exécutions avant toute reprise manuelle. Le délai réseau est de 18 secondes par opération et les notifications ne sont pas relancées automatiquement en production.
+
+L’accès public et les rôles de démonstration ne protègent pas les quotas. Surveiller le quota et la date de fin d’essai n8n. À expiration, vérifier le compte avant de diagnostiquer les webhooks. Aucun renouvellement payant automatique n’est configuré par le code.
 
 ## Persistance et limites
 

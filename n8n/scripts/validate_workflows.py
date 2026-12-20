@@ -99,6 +99,8 @@ def validate_workflow_file(path: Path) -> dict:
         if node["type"] == "n8n-nodes-base.respondToWebhook":
             has_respond_node = True
         if node["type"] == "n8n-nodes-base.webhook":
+            if node["parameters"].get("authentication") != "headerAuth":
+                raise AssertionError(f"{path.name}: Header Auth required")
             webhook_modes.append(node["parameters"].get("responseMode", ""))
 
     if has_respond_node and any(mode != "responseNode" for mode in webhook_modes):

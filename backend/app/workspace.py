@@ -8,6 +8,7 @@ import re
 from functools import lru_cache
 
 import httpx
+from anyio import from_thread
 from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -15,6 +16,8 @@ from sqlalchemy.pool import StaticPool
 
 from .config import settings
 from .database import Base, SessionLocal
+from .errors import DomainError
+from .events import dispatch_saved
 from .seed import seed_demo_if_needed
 
 
@@ -65,6 +68,7 @@ class PrivateStore:
         ):
             raise Conflict
         response.raise_for_status()
+        return response.json()["etag"]
 
 
 @lru_cache(maxsize=1)
@@ -119,7 +123,24 @@ async def workspace_request(request, call_next):
                 raw = conn.connection.driver_connection
                 raw.deserialize(data)
                 raw.execute("PRAGMA foreign_keys=ON")
+
+            async def reserve_notification():
+                # Claim the idempotency key in durable storage before contacting n8n.
+                nonlocal etag
+                snapshot = raw.serialize()
+                if len(snapshot) > 4 * 1024 * 1024:
+                    raise DomainError(413, "Limite de la démo atteinte")
+                try:
+                    etag = await store.save(client, key, snapshot, etag)
+                except Conflict:
+                    raise DomainError(409, "Modification simultanée. Rechargez puis réessayez.")
+                except (httpx.HTTPError, KeyError, OSError, ValueError):
+                    raise DomainError(503, "Stockage temporairement indisponible")
+
+            outgoing = []
             with SessionLocal(bind=engine) as session:
+                session.info["outgoing"] = outgoing
+                session.info["reserve_notification"] = lambda: from_thread.run(reserve_notification)
                 request.state.session = session
                 response = await call_next(request)
             if writing and response.status_code < 300 and raw.total_changes:
@@ -127,6 +148,8 @@ async def workspace_request(request, call_next):
                 if len(updated) > 4 * 1024 * 1024:
                     return JSONResponse({"detail": "Limite de la démo atteinte"}, 413)
                 await store.save(client, key, updated, etag)
+                if outgoing:
+                    response.headers["X-M2A-Delivery"] = await dispatch_saved(client, outgoing)
             response.headers["Cache-Control"] = "private, no-store"
             return response
     except Conflict:
