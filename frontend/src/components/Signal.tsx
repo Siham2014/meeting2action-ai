@@ -25,10 +25,10 @@ export function Signal({stage=0,level=0,paused=false}:{stage?:number;level?:numb
       const {stage,level,paused}=input.current
       const still=media.matches||paused||document.documentElement.dataset.motion==='off'
       const delta=now-prev
-      if(!still&&delta<32){schedule();return}
+      if(!still&&delta<(slow>=14?62:32)){schedule();return}
       prev=now
-      if(delta>68&&delta<360&&++slow===14&&quality>1){
-        quality=1;resize()
+      if(delta>72&&delta<800&&++slow===14){
+        quality=Math.min(quality,.94);resize()
       }
       if(!still)clock+=Math.min(delta,60)*.00062
       phase+=(stage-phase)*(still?1:.105)
@@ -56,13 +56,17 @@ export function Signal({stage=0,level=0,paused=false}:{stage?:number;level?:numb
     canvas.addEventListener('webglcontextlost',lost)
     document.addEventListener('visibilitychange',schedule)
     media.addEventListener('change',schedule)
-    import('../lib/signal').then(({buildSignal})=>{
+    // Let the content and fallback paint before compiling the GPU program.
+    let paint=requestAnimationFrame(()=>{paint=requestAnimationFrame(()=>{
       if(!live)return
-      engine=buildSignal(canvas)
-      if(engine){resize();setReady(true)}
-    }).catch(()=>{ /* The SVG remains visible if graphics are unavailable. */ })
+      import('../lib/signal').then(({buildSignal})=>{
+        if(!live)return
+        engine=buildSignal(canvas)
+        if(engine){resize();setReady(true)}
+      }).catch(()=>{ /* Keep the fallback if graphics are unavailable. */ })
+    })})
     return ()=>{
-      live=false;cancelAnimationFrame(raf);engine?.dispose()
+      live=false;cancelAnimationFrame(paint);cancelAnimationFrame(raf);engine?.dispose()
       observer.disconnect();resizer.disconnect();wake.disconnect()
       canvas.removeEventListener('pointermove',move)
       canvas.removeEventListener('pointerleave',reset)

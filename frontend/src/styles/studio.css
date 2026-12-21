@@ -332,3 +332,11 @@ input::placeholder,textarea::placeholder{color:#74717a}
  [data-view=review] table td:last-child{flex-grow:0}
  [data-view=review] .table-container input{width:100%;min-width:0}
 }
+
+.browse{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px}
+.browse button{font-size:13px;min-height:36px;color:#ffad91}
+.browse button:hover{text-decoration:underline}
+.browse button:disabled{opacity:.58}
+.room-info:has(.browse) .last-line{display:block;max-height:8em;overflow-y:auto}
+.segment-text .btn{white-space:nowrap;flex:none}
+@media(max-width:440px){.header-actions .tiny{display:none}.page-title{font-size:31px}.proposal-actions{flex-wrap:wrap}.btn{overflow-wrap:normal}}

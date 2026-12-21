@@ -18,7 +18,8 @@ const audit=async(name,path,w=1440,h=900)=>{
  await page.setViewportSize({width:w,height:h})
  if(path) await page.goto(base+path,{waitUntil:'networkidle',timeout:60000})
  await page.evaluate(()=>document.fonts.ready)
- await page.waitForTimeout(400)
+ await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+ await page.waitForTimeout(650)
  const metrics=await page.evaluate(()=>({
    overflow:document.documentElement.scrollWidth-innerWidth,
    graphics:document.querySelector('.signal')?.querySelector('svg')?'svg':document.querySelector('canvas')?'webgl':'none',
@@ -28,6 +29,8 @@ const audit=async(name,path,w=1440,h=900)=>{
  await page.screenshot({path:out+name+'.jpg',quality:88,animations:'disabled'})
  const issues=process.env.FAST?[]:(await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations
  console.log(name,JSON.stringify(metrics),issues.map(i=>[i.id,i.nodes.length,i.nodes[0].target[0]]))
+ if(issues.length)errors.push(name+' accessibility')
+ if(metrics.overflow>1)console.log(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1).slice(0,4).map(el=>[el.tagName,String(el.className)])))
  if(metrics.overflow>1||metrics.apiError)errors.push(name+' layout/API')
 }
 try {
@@ -54,6 +57,13 @@ try {
      await page.getByText('2 non confirmée(s)',{exact:true}).waitFor()
      await audit('live',null)
      await audit('live-mobile',null,390,844)
+     await page.locator('.nodes button').nth(2).click()
+     await page.locator('.browse button').first().click()
+     await page.locator('.last-line').getByText('1 / 2',{exact:true}).waitFor()
+     await page.locator('.browse button').nth(1).click()
+     await page.locator('.last-line').getByText('2 / 2',{exact:true}).waitFor()
+     await page.getByText('Reprendre le suivi automatique').click()
+     await page.locator('.browse').waitFor({state:'detached'})
      await page.getByText('Arrêter la réunion',{exact:true}).click()
      await page.getByText('Rouvrir la réunion').waitFor()
    }

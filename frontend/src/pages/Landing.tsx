@@ -37,7 +37,7 @@ export function Landing(){
       <div className="hero">
         <div className="intro">
           <div className="eyebrow"><AudioLines size={19}/> Assistant de réunion</div>
-          <h1>De la parole<br/>à <em>l’action.</em></h1>
+          <h1>De la parole <br/>à <em>l’action.</em></h1>
           <p>Transformez vos réunions en tâches concrètes. Vous validez chaque engagement et suivez sa réalisation.</p>
           <div className="hero-actions">
             <Link className="enter bright" to="/meetings/live"><Mic size={19}/> Nouvelle réunion <ArrowUpRight size={19}/></Link>

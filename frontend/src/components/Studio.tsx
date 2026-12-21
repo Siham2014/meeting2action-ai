@@ -42,6 +42,8 @@ export function RoomSignal({state,level}:{state:LiveState;level:number}){
   ]
   const current=selection??(candidates.length?2:approved.length?3:decisions.length?1:0)
   const lines=nodes[current].lines
+  const [index,pick]=useState<number|null>(null)
+  const cursor=index===null?lines.length-1:Math.min(index,lines.length-1)
   const engine=state.proposals[state.proposals.length-1]?.engine
   return <section className="studio-dark room-map" aria-label="Parcours des décisions">
     <Dial stage={current} level={level} still={state.session?.status!=='active'}/>
@@ -54,14 +56,20 @@ export function RoomSignal({state,level}:{state:LiveState;level:number}){
         </div>
       </div>
       <div className="nodes">
-        {nodes.map(({icon:Icon,label,lines},i)=><button type="button" key={label} aria-pressed={i===current} onClick={()=>select(i===selection?null:i)}>
+        {nodes.map(({icon:Icon,label,lines},i)=><button type="button" key={label} aria-pressed={i===current} onClick={()=>{pick(null);select(i===selection?null:i)}}>
           <Icon size={18}/><b>{lines.length}</b><span>{label}</span>
         </button>)}
       </div>
       <div className="last-line" key={current}>
-        {lines.length? <><span>Dernier élément</span> {lines[lines.length-1]}</>:['Ajoutez la première intervention dans la transcription.','Les décisions détectées resteront à vérifier.','Les propositions attendent votre accord.','L’approbation d’une proposition crée une tâche.'][current]}
+        {lines.length? <><span>{index===null?'Dernier élément':(cursor+1)+' / '+lines.length}</span> {lines[cursor]}</>:['Ajoutez la première intervention dans la transcription.','Les décisions détectées resteront à vérifier.','Les propositions attendent votre accord.','L’approbation d’une proposition crée une tâche.'][current]}
       </div>
-      {selection!==null&&<button type="button" className="follow" onClick={()=>select(null)}>Reprendre le suivi automatique</button>}
+      {selection!==null&&<div className="browse">
+        {lines.length>1&&<>
+          <button type="button" disabled={cursor<1} onClick={()=>pick(cursor-1)}>← Précédent</button>
+          <button type="button" disabled={cursor>=lines.length-1} onClick={()=>pick(cursor+1)}>Suivant →</button>
+        </>}
+        <button type="button" onClick={()=>{pick(null);select(null)}}>Reprendre le suivi automatique</button>
+      </div>}
     </div>
   </section>
 }

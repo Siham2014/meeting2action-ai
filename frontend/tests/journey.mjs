@@ -21,6 +21,7 @@ const capture=async name=>{
  const issues=(await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()).violations
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
  console.log(name,overflow,issues.map(i=>[i.id,i.nodes.length,i.nodes[0].target[0]]))
+ if(issues.length)errors.push(name+' accessibility')
  if(overflow>1)errors.push(name+' overflow')
 }
 try{

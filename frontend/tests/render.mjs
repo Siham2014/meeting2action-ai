@@ -8,6 +8,7 @@ try {
  for(const width of [390,1440,390,320]){
    await page.setViewportSize({width,height:844})
    await page.waitForTimeout(550)
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'validation overflow at '+width)
    console.log('layout',await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,
      [...document.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,4).map(e=>[e.tagName,e.className.toString(),Math.round(e.getBoundingClientRect().right)])]))
  }

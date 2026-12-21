@@ -1,21 +1,22 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './components/Sidebar'
 import { Header } from './components/Header'
 import { ToastProvider } from './components/ToastContainer'
 import { MockModeProvider } from './hooks/useMockMode'
-import { Settings } from './pages/Settings'
 import { Landing } from './pages/Landing'
-import { Dashboard } from './pages/Dashboard'
-import { MeetingImport } from './pages/MeetingImport'
-import { ProposalsAnalysis } from './pages/ProposalsAnalysis'
-import { ActionsTracking } from './pages/ActionsTracking'
-import { Validation } from './pages/Validation'
-import { History } from './pages/History'
-import { MeetingDetail } from './pages/MeetingDetail'
-import { LiveMeeting } from './pages/LiveMeeting'
-import { MeetingReview } from './pages/MeetingReview'
 import { useMockMode } from './hooks/useMockMode'
+
+const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })))
+const MeetingImport = lazy(() => import('./pages/MeetingImport').then(module => ({ default: module.MeetingImport })))
+const ProposalsAnalysis = lazy(() => import('./pages/ProposalsAnalysis').then(module => ({ default: module.ProposalsAnalysis })))
+const ActionsTracking = lazy(() => import('./pages/ActionsTracking').then(module => ({ default: module.ActionsTracking })))
+const Validation = lazy(() => import('./pages/Validation').then(module => ({ default: module.Validation })))
+const History = lazy(() => import('./pages/History').then(module => ({ default: module.History })))
+const MeetingDetail = lazy(() => import('./pages/MeetingDetail').then(module => ({ default: module.MeetingDetail })))
+const LiveMeeting = lazy(() => import('./pages/LiveMeeting').then(module => ({ default: module.LiveMeeting })))
+const MeetingReview = lazy(() => import('./pages/MeetingReview').then(module => ({ default: module.MeetingReview })))
+const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })))
 
 function PrivateLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -51,7 +52,9 @@ function PrivateLayout() {
       <div className="main-content">
         <Header onMenuClick={() => setSidebarOpen(true)} />
         <main className="page-content" id="workspace" tabIndex={-1} data-view={pathname.split('/').pop()}>
-          <Outlet />
+          <Suspense fallback={<div className="loading-state" role="status">Ouverture de l’espace…</div>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>
