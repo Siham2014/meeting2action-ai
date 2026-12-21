@@ -100,16 +100,25 @@ def refine(items, transcript, participants, history=(), reviewed=None):
     """Replay ordered turns. Retain only owner evidence and a one-turn antecedent."""
     owners = {}
     previous = None
+    subject_gap = 0
     result = []
     by_quote = {normalize(i.source_quote).strip(' .!'): i for i in items}
 
     def read(sentence, fresh):
-        nonlocal previous
+        nonlocal previous, subject_gap
         t = normalize(sentence)
         kind = category(sentence)
         names = extraction.find_assignees(sentence, participants)
         name = names[0] if len(names) == 1 else None
         prior, previous = previous, None
+        # A single non-personal design turn can separate a subject and pronoun.
+        # Never jump over a named speaker, a correction, or a topic change.
+        bridge = (prior and not subject_gap and not names and not kind and AI.search(t)
+                  and AI.search(normalize(prior[1]))
+                  and re.match(r"^(?:we will use|nous allons utiliser|on va utiliser)\b", t))
+        subject_gap = 1 if bridge else 0
+        if bridge:
+            previous = prior
         area = scope(t)
         # Mentioning a participant as a recipient does not make them the owner.
         if name and re.search(rf"\b(?:to|a|pour|for|avec|with) {re.escape(normalize(name))}\b", t):
@@ -141,7 +150,8 @@ def refine(items, transcript, participants, history=(), reviewed=None):
             return
         support = ""
         if not names and prior and re.match(r"^(?:il |elle |he |she )(?!faut|faudra)", t):
-            name, support = prior
+            if not AI.search(t) or not AI.search(normalize(prior[1])) or len(owners.get("ai", {})) <= 1:
+                name, support = prior
         elif not names and work and AI.search(t) and re.match(
             r"^(?:il faut|il faudra|on doit|nous devons|we (?:must|need to|will)|the team must)", t
         ):

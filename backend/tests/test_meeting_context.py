@@ -140,3 +140,18 @@ def test_short_turn_survives_without_more_speech(client):
         db.query(TranscriptSegment).one().updated_at = utcnow() - timedelta(minutes=1)
         db.commit()
     assert analyze(client, mid, force=False)["analysis"]["new_proposals"] == 1
+
+
+def test_pronoun_across_neutral_technology_choice(client):
+    s = room(client, "Ahmed handles the AI module.",
+             "We will use an LLM for the intelligent assistant.",
+             "He will implement the RAG pipeline by January 10, 2027.", mode="chat")
+    assert not s["questions"] and len(s["proposals"]) == 2
+    assert s["proposals"][-1]["assignee"] == "Ahmed"
+    assert s["proposals"][-1]["due_date"] == "2027-01-10"
+
+
+def test_pronoun_does_not_cross_unrelated_turn(client):
+    s = room(client, "Ahmed handles the AI module.", "Sara asks about the legal budget.",
+             "He will implement the RAG pipeline.", mode="chat")
+    assert not s["proposals"][-1]["assignee"] and s["questions"][0]["kind"] == "assignee"
