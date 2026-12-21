@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { spokenOwner } from '../lib/voiceAnswer'
 import { RoomSignal, Preparation } from '../components/Studio'
-import { LocalDictation } from '../components/LocalDictation'
+import { LocalDictation, type DictationPhase } from '../components/LocalDictation'
 import { api } from '../api'
 import { liveApi } from '../api/live'
 import { useToast } from '../components/ToastContainer'
@@ -29,7 +29,7 @@ export function LiveMeeting() {
       </div></div>
     )
   }
-  return id ? <LiveRoom meetingId={id} /> : <LiveSetup />
+  return id ? <LiveRoom key={id} meetingId={id} /> : <LiveSetup />
 }
 
 /* ------------------------------------------------------------------ préparation */
@@ -140,6 +140,8 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
   const [uploadBacklog, setUploadBacklog] = useState(0)
   const [reviewer, setReviewer] = useState(() => localStorage.getItem('m2a-reviewer') || 'Organisateur')
   const [manualText, setManualText] = useState('')
+  const [dictation, setDictation] = useState<DictationPhase>('idle')
+  const cancelDictation = useRef<() => void>(() => {})
   const [manualSpeaker, setManualSpeaker] = useState('')
 
   const stateRef = useRef<LiveState | null>(null)
@@ -263,6 +265,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
     const pending = state.questions.find(q => q.status === 'pending')
     if (!pending || pending.id !== newQuestion.current || pending.kind === 'confirm') return
     newQuestion.current = null
+    cancelDictation.current()
     if (voice.supported) voice.speak(pending.text, () => {
       replyWindow.current = { id: pending.id, until: Date.now() + 20000 }
     })
@@ -295,10 +298,10 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
     }
   })
   const enableMic = () => run(async () => { if (await mic.start() && status === 'paused') mic.setPaused(true) })
-  const pause = () => run(async () => { mic.setPaused(true); setState(await liveApi.pause(meetingId)) })
+  const pause = () => run(async () => { cancelDictation.current(); mic.setPaused(true); setState(await liveApi.pause(meetingId)) })
   const resume = () => run(async () => { setState(await liveApi.resume(meetingId)); mic.setPaused(false) })
   const stop = () => run(async () => {
-    mic.stop(); voice.cancel()
+    cancelDictation.current(); mic.stop(); voice.cancel()
     setState(await liveApi.stop(meetingId))
     showToast({ type: 'success', title: 'Réunion arrêtée', message: 'Passez à la revue finale pour valider les tâches.' })
   })
@@ -306,7 +309,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
   const addManual = (event: React.FormEvent) => {
     event.preventDefault()
     const text = manualText.trim()
-    if (!text) return
+    if (!text || busy || dictation !== 'idle' || status !== 'active') return
     void run(async () => {
       counterRef.current += 1
       await liveApi.addSegment(meetingId, { client_id: `${runIdRef.current}-m${counterRef.current}`, text, speaker: manualSpeaker || null })
@@ -346,14 +349,17 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-content">
           <div className="rec-bar">
-            <div className={`rec-indicator ${recording ? 'rec-on' : status === 'paused' ? 'rec-paused' : ''}`} role="status" aria-live="polite">
+            <div className={`rec-indicator ${recording || dictation === 'listening' ? 'rec-on' : status === 'paused' ? 'rec-paused' : ''}`} role="status" aria-live="polite">
               <span className="rec-dot" aria-hidden="true" />
               <strong>
                 {!session ? 'Session non démarrée'
                   : status === 'stopped' ? 'Réunion terminée'
                   : status === 'paused' ? 'EN PAUSE — le micro est ignoré'
                   : recording ? 'ENREGISTREMENT EN COURS (micro actif)'
-                  : 'Micro inactif — saisie manuelle'}
+                  : dictation === 'listening' ? 'Micro actif · Dictée française'
+                  : dictation === 'waiting' ? 'En attente du micro…'
+                  : dictation === 'finishing' ? 'Finalisation de la dictée…'
+                  : 'Micro coupé · Saisie disponible'}
               </strong>
               {recording && <span className="level-bar" aria-label="Niveau du micro"><span style={{ width: `${Math.round(mic.level * 100)}%` }} /></span>}
             </div>
@@ -397,7 +403,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
           )}
           {mic.error && <div className="notice notice-warning" role="alert">{mic.error}</div>}
           {sttNotice && <div className="notice notice-warning" role="alert">{sttNotice}</div>}
-          {!state.stt.available && <div className="notice notice-info">Whisper indisponible sur ce serveur. Vous pouvez saisir la transcription ou utiliser la dictée locale si votre navigateur la propose.</div>}
+          {!state.stt.available && !session && <div className="notice notice-info">Démarrez la réunion pour accéder à la dictée française sur navigateur compatible ou saisir le texte.</div>}
           {connection === 'lost' && <div className="notice notice-danger" role="alert">Connexion au serveur perdue — reprise automatique ({uploadBacklog} extrait(s) audio en attente).</div>}
         </div>
       </div>
@@ -415,16 +421,16 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
               <div ref={transcriptEnd} />
             </div>
             {!state.stt.available && status === 'active' && !voice.speaking && (
-              <LocalDictation onDraft={text => setManualText(prev => [prev, text].filter(Boolean).join(' '))} />
+              <LocalDictation key={meetingId} phase={dictation} onPhase={setDictation} busy={busy} cancelRef={cancelDictation} onDraft={text => setManualText(prev => [prev, text].filter(Boolean).join(' '))} />
             )}
             <form className="manual-form" onSubmit={addManual}>
               <select aria-label="Locuteur" className="form-input" value={manualSpeaker} onChange={e => setManualSpeaker(e.target.value)} disabled={status !== 'active'}>
                 <option value="">Locuteur non identifié</option>
                 {participants.map(name => <option key={name} value={name}>{name}</option>)}
               </select>
-              <input aria-label="Saisie manuelle" className="form-input" placeholder={status === 'active' ? 'Saisie manuelle (si le micro est indisponible)…' : 'Démarrez la réunion pour saisir du texte'}
-                value={manualText} onChange={e => setManualText(e.target.value)} disabled={status !== 'active'} />
-              <button className="btn btn-primary" type="submit" disabled={status !== 'active' || !manualText.trim() || busy}>Ajouter</button>
+              <textarea rows={3} aria-label="Saisie manuelle" className="form-input" placeholder={status === 'active' ? 'Brouillon · Saisissez ou corrigez le texte…' : 'Démarrez la réunion pour saisir du texte'}
+                value={manualText} onChange={e => setManualText(e.target.value)} disabled={status !== 'active' || busy} />
+              <button className="btn btn-primary" type="submit" disabled={status !== 'active' || !manualText.trim() || dictation !== 'idle' || busy}>Ajouter</button>
             </form>
             <p className="form-hint">Les locuteurs ne sont jamais devinés : la voix est transcrite sans identité ; associez un participant à chaque segment pour qu'il soit pris en compte.</p>
           </div>

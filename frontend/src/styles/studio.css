@@ -340,3 +340,8 @@ input::placeholder,textarea::placeholder{color:#74717a}
 .room-info:has(.browse) .last-line{display:block;max-height:8em;overflow-y:auto}
 .segment-text .btn{white-space:nowrap;flex:none}
 @media(max-width:440px){.header-actions .tiny{display:none}.page-title{font-size:31px}.proposal-actions{flex-wrap:wrap}.btn{overflow-wrap:normal}}
+
+.dictation{display:grid;gap:.75rem;justify-items:start;overflow-wrap:anywhere}
+.dictation label,.dictation select{max-width:100%}
+.dictation-preview{margin:0;padding:.65rem;border-left:3px solid #af4931}
+.manual-form textarea.form-input{height:auto;resize:vertical;line-height:1.5}
