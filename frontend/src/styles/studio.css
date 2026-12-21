@@ -345,3 +345,8 @@ input::placeholder,textarea::placeholder{color:#74717a}
 .dictation label,.dictation select{max-width:100%}
 .dictation-preview{margin:0;padding:.65rem;border-left:3px solid #af4931}
 .manual-form textarea.form-input{height:auto;resize:vertical;line-height:1.5}
+
+.manual-form{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;align-items:center;margin-top:1rem}
+.manual-form textarea.form-input{grid-column:1/-1;grid-row:2;width:100%;min-height:7rem}
+.manual-form select.form-input{width:100%;min-width:0;grid-column:1/-1}
+.manual-form .btn{grid-row:3;grid-column:1/-1;justify-self:end}
