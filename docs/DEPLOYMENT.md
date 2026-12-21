@@ -46,3 +46,5 @@ Pour une équipe réelle, prévoir authentification, droits par organisation, qu
 1. Depuis backend, lancer python -m pytest -ra. Depuis frontend, lancer npm test puis npm run build.
 2. Depuis backend, lancer vercel deploy --prod --skip-domain. Vérifier /api/health, /api/dashboard et un parcours avec X-Workspace sur la nouvelle URL. Promouvoir avec vercel promote suivi de cette URL.
 3. Depuis frontend, lancer vercel deploy --prod. Vérifier le domaine stable, le rechargement direct de /dashboard, la création, la validation et la persistance après actualisation. En cas de régression, promouvoir la dernière version compatible de chaque projet. Conserver les objets privés.
+
+Voir les [scénarios de contexte et la dictée locale](CONTEXT_QA.md). Les règles sont actives sur Vercel. La dictée française dépend du navigateur et de son module local.

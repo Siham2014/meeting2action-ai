@@ -20,7 +20,7 @@ from difflib import SequenceMatcher
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import extraction, llm_extraction, services, voice_context
+from . import context, extraction, llm_extraction, services
 from .config import settings
 from .enums import EventType, ProposalStatus
 from .errors import ConflictError, DomainError
@@ -230,7 +230,8 @@ def add_segment(
         )
     )
     for seg in recent:
-        if SequenceMatcher(None, folded, fold(seg.text)).ratio() >= 0.92:
+        if (folded.strip(" .!?") == fold(seg.text).strip(" .!?")
+                and (not speaker or not seg.speaker or speaker == seg.speaker)):
             return seg, "duplicate"
 
     # Voix de l'agent captée par le micro : jamais une déclaration de participant.
@@ -378,15 +379,25 @@ def _detect_insights(session: Session, meeting: Meeting, segments: list[Transcri
     for seg in segments:
         for sentence in extraction.split_sentences(seg.text):
             folded = fold(sentence)
-            kind = "decision" if DECISION_RE.search(folded) else (
+            kind = context.category(sentence)
+            if kind == "discussion":
+                continue
+            kind = kind or ("decision" if DECISION_RE.search(folded) else (
                 "blocker" if BLOCKER_RE.search(folded) else None
-            )
+            ))
             if not kind:
                 continue
-            key = kind + ":" + " ".join(sorted(tokens(sentence)))
+            key = kind + ":" + folded
             if key in existing:
                 continue
             existing.add(key)
+            if kind == "decision":
+                # Only supersede a choice explicitly identified in the replacement.
+                for old in session.scalars(select(LiveInsight).where(
+                    LiveInsight.meeting_id == meeting.id, LiveInsight.kind == "decision"
+                )):
+                    if context.replaces(folded, fold(old.text)):
+                        old.kind = "superseded"
             session.add(
                 LiveInsight(
                     id=new_id(),
@@ -430,7 +441,9 @@ def analyze(
         if not force and not segment_ids:
             chars = sum(len(s.text) for s in fresh)
             last = ensure_utc(live.last_analysis_at)
-            if chars < settings.live_analysis_min_chars:
+            # Give short final turns a bounded wait, even without a next speaker.
+            idle = (now - ensure_utc(fresh[-1].updated_at)).total_seconds()
+            if chars < settings.live_analysis_min_chars and idle < settings.live_analysis_debounce_seconds:
                 return {"status": "skipped", "reason": "not_enough_text"}
             if last and (now - last).total_seconds() < settings.live_analysis_debounce_seconds:
                 return {"status": "skipped", "reason": "debounced"}
@@ -443,8 +456,13 @@ def analyze(
         session.commit()
 
         items, engine, error = _run_extraction(text, participants)
-        if live.agent_mode == "voice":
-            items = [item for item in items if not voice_context.description(item.source_quote)]
+        history = (seg.text for seg in all_segments if seg.seq < fresh[0].seq and seg.source != "answer")
+        reviewed = {
+            fold(p.source_quote): (None if p.status == ProposalStatus.REJECTED.value else p.assignee)
+            for p in session.scalars(select(Proposal).where(Proposal.meeting_id == meeting.id))
+            if p.status != ProposalStatus.PROPOSED.value or p.assignee
+        }
+        items = context.refine(items, text, participants, history, reviewed)
         new_count, merged = _store_proposals(session, meeting, items, fresh, participants, engine)
         insight_count = _detect_insights(session, meeting, fresh)
 
@@ -489,7 +507,9 @@ def _store_proposals(
         title, quote, assignee, due, needs_clar = _item_fields(item)
         assignee = _canonical_participant(assignee, participants)
         segment = _segment_for_quote(quote, fresh)
-        uncertainty_extra = None
+        if segment and quote not in segment.text and quote.rstrip(".") in segment.text:
+            quote = quote.rstrip(".")
+        uncertainty_extra = f"Contexte à vérifier · « {item.support} »" if item.support else None
 
         # Première personne + locuteur confirmé manuellement → responsable déduit.
         if (
@@ -503,10 +523,10 @@ def _store_proposals(
                 assignee = inferred
                 uncertainty_extra = "responsable déduit de la 1re personne (locuteur confirmé)"
 
-        title_tokens, quote_key = tokens(title), fold(quote)
+        title_tokens = tokens(title)
         duplicate: Proposal | None = None
         for prop in existing:
-            if fold(prop.source_quote) == quote_key or jaccard(title_tokens, tokens(prop.text)) >= 0.6:
+            if context.same(prop, item, participants):
                 duplicate = prop
                 break
 
@@ -519,7 +539,12 @@ def _store_proposals(
                 if duplicate.due_date is None and due:
                     duplicate.due_date = due
                     changed.append("due_date")
+                meta = session.get(LiveProposalMeta, duplicate.id)
+                if meta and quote != duplicate.source_quote and quote not in (meta.uncertainty or ""):
+                    meta.uncertainty = f"Autre extrait · « {quote[:300]} »"
                 if changed:
+                    if meta:
+                        meta.confidence, _ = _confidence(duplicate.assignee, duplicate.due_date, True, engine)
                     services.record(
                         session,
                         actor=LIVE_ACTOR,
@@ -534,6 +559,8 @@ def _store_proposals(
 
         position += 1
         confidence, uncertainty = _confidence(assignee, due, needs_clar, engine)
+        if item.support:
+            confidence = min(confidence, 0.65)
         if uncertainty_extra:
             uncertainty = f"{uncertainty}; {uncertainty_extra}" if uncertainty else uncertainty_extra
         proposal = Proposal(
@@ -685,7 +712,11 @@ def build_state(session: Session, meeting: Meeting) -> dict:
         if meta is None:
             continue  # seules les propositions détectées en direct sont listées ici
         seg = seg_by_id.get(meta.segment_id) if meta.segment_id else None
-        views.append(proposal_view(prop, meta, seg.text if seg else None))
+        view = proposal_view(prop, meta, seg.text if seg else None)
+        if seg and seg.edited and fold(prop.source_quote).strip(".") not in fold(seg.text):
+            view.update(confidence=0.0, needs_clarification=True,
+                        uncertainty="Extrait modifié depuis l’analyse. Vérifiez ou rejetez cette proposition.")
+        views.append(view)
     insights = session.scalars(
         select(LiveInsight).where(LiveInsight.meeting_id == meeting.id).order_by(LiveInsight.created_at)
     ).all()

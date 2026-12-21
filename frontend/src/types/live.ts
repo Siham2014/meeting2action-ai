@@ -50,7 +50,7 @@ export interface LiveProposal {
 
 export interface Insight {
   id: string
-  kind: 'decision' | 'blocker'
+  kind: 'decision' | 'blocker' | 'superseded' | 'completed'
   text: string
 }
 

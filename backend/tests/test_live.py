@@ -341,7 +341,7 @@ def test_llm_engine_is_used_when_configured(client, monkeypatch):
     analyze(client, meeting_id)
     proposal = state(client, meeting_id)["proposals"][0]
     assert proposal["engine"] == "llm" and proposal["assignee"] == "Fatima"
-    assert proposal["due_date"] == "2026-12-24" and proposal["confidence"] >= 0.8
+    assert proposal["due_date"] is None  # The model supplied a date absent from the source.
     assert seen["text"] == "Fatima relit le rapport."
     assert seen["provider"] is None  # fournisseur stub par défaut dans les tests
 

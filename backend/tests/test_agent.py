@@ -42,7 +42,7 @@ def test_asks_who_is_responsible_when_assignee_is_missing(client):
 
 def test_only_one_pending_question_and_cooldown_between_questions(client):
     meeting_id = _setup_unassigned(client)
-    say(client, meeting_id, "Youssef vérifie le tableau de bord.", "Sara")
+    say(client, meeting_id, "Youssef vérifie le tableau de bord avant vendredi.", "Sara")
     first = analyze(client, meeting_id)["question"]
     assert first is not None
     assert analyze(client, meeting_id)["question"] is None  # une seule en attente
@@ -78,7 +78,7 @@ def test_ambiguous_or_unknown_answers_do_not_invent_data(client):
 def test_deadline_answer_is_parsed(client):
     meeting_id = make_meeting(client)
     start_live(client, meeting_id)
-    say(client, meeting_id, "Youssef vérifie le tableau de bord.", "Sara")
+    say(client, meeting_id, "Youssef vérifie le tableau de bord avant vendredi.", "Sara")
     question = analyze(client, meeting_id)["question"]
     assert question["kind"] == "deadline"
     bad = _answer(client, meeting_id, question["id"], "bientôt")

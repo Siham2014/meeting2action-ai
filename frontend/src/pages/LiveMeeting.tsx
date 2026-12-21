@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { spokenOwner } from '../lib/voiceAnswer'
+import { LocalDictation } from '../components/LocalDictation'
 import { api } from '../api'
 import { liveApi } from '../api/live'
 import { useToast } from '../components/ToastContainer'
@@ -258,7 +259,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
   useEffect(() => {
     if (!state?.session || agentMode !== 'voice' || !state.session.agent_enabled || status !== 'active') return
     const pending = state.questions.find(q => q.status === 'pending')
-    if (!pending || pending.id !== newQuestion.current || pending.kind !== 'assignee') return
+    if (!pending || pending.id !== newQuestion.current || pending.kind === 'confirm') return
     newQuestion.current = null
     if (voice.supported) voice.speak(pending.text, () => {
       replyWindow.current = { id: pending.id, until: Date.now() + 20000 }
@@ -390,7 +391,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
           )}
           {mic.error && <div className="notice notice-warning" role="alert">{mic.error}</div>}
           {sttNotice && <div className="notice notice-warning" role="alert">{sttNotice}</div>}
-          {!state.stt.available && <div className="notice notice-info">Reconnaissance vocale locale indisponible : {state.stt.detail}</div>}
+          {!state.stt.available && <div className="notice notice-info">Whisper indisponible sur ce serveur. Vous pouvez saisir la transcription ou utiliser la dictée locale si votre navigateur la propose.</div>}
           {connection === 'lost' && <div className="notice notice-danger" role="alert">Connexion au serveur perdue — reprise automatique ({uploadBacklog} extrait(s) audio en attente).</div>}
         </div>
       </div>
@@ -407,6 +408,9 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
               ))}
               <div ref={transcriptEnd} />
             </div>
+            {!state.stt.available && status === 'active' && !voice.speaking && (
+              <LocalDictation onDraft={text => setManualText(prev => [prev, text].filter(Boolean).join(' '))} />
+            )}
             <form className="manual-form" onSubmit={addManual}>
               <select aria-label="Locuteur" className="form-input" value={manualSpeaker} onChange={e => setManualSpeaker(e.target.value)} disabled={status !== 'active'}>
                 <option value="">Locuteur non identifié</option>
@@ -455,7 +459,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
               <div className="card-content">
                 {state.insights.map(item => (
                   <div key={item.id} className="decided-row">
-                    <span className={`badge ${item.kind === 'decision' ? 'badge-info' : 'badge-danger'}`}>{item.kind === 'decision' ? 'Décision' : 'Blocage'}</span> {item.text}
+                    <span className={`badge ${item.kind === 'blocker' ? 'badge-danger' : 'badge-info'}`}>{({ decision: 'Décision', blocker: 'Blocage', completed: 'Travail déclaré terminé', superseded: 'Choix remplacé' })[item.kind]}</span> {item.text}
                     <div className="form-hint">Information détectée — à valider, jamais une tâche automatique.</div>
                   </div>
                 ))}
@@ -549,6 +553,7 @@ function ProposalCard({ proposal, participants, reviewer, onChanged }: {
         </div>
       </div>
       {proposal.evidence_text || proposal.source_quote ? <div className="proposal-source">« {proposal.source_quote} »</div> : null}
+      <div className="form-hint">{proposal.engine === 'llm' ? 'LLM et règles de contrôle' : 'Extraction par règles'}</div>
       {proposal.uncertainty && <div className="form-hint">Incertitude : {proposal.uncertainty}</div>}
       {proposal.confirmed_by && <div className="form-hint">Précision confirmée à l'oral par {proposal.confirmed_by} (reste à approuver).</div>}
       <div className="proposal-fields">
@@ -644,7 +649,7 @@ function AgentPanel({ state, meetingId, voiceSupported, speaking, onChanged, onA
               {state.participants.map(name => <option key={name} value={name}>{name}</option>)}
             </select>
             <input aria-label="Réponse à l'agent" className="form-input" value={answer} onChange={e => setAnswer(e.target.value)}
-              placeholder={session.agent_mode === 'voice' ? 'Répondez à voix haute, ou écrivez ici…' : 'Votre réponse…'} />
+              placeholder={session.agent_mode === 'voice' ? 'Nom à voix haute ou réponse écrite…' : 'Votre réponse…'} />
             <button className="btn btn-primary btn-sm" type="submit" disabled={!answer.trim()}>Répondre</button>
             <button className="btn btn-ghost btn-sm" type="button" onClick={() => void liveApi.dismiss(meetingId, pending.id).then(onChanged)}>Ignorer</button>
           </form>

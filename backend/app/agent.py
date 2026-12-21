@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import extraction, services, voice_context
+from . import context, extraction, services, voice_context
 from .enums import EventType, ProposalStatus
 from .errors import ConflictError, DomainError
 from .live import fold
@@ -40,6 +40,11 @@ NEGATIVE_RE = re.compile(r"(?<![\w-])(?:non|pas|jamais|annule|incertain)(?![\w-]
 
 def _question_text(kind: str, proposal: Proposal) -> str:
     label = proposal.text.rstrip(".")
+    if kind == "deadline" and (month := re.search(
+        rf"\b({'|'.join(context.MONTHS)}) \d{{1,2}}\b", proposal.source_quote, re.I
+    )):
+        return f"Pour « {label} », quelle année faut-il retenir pour {month[0]} ?"
+
     if kind == "assignee":
         return f"Qui est responsable de « {label} » ?"
     if kind == "deadline":
@@ -87,7 +92,7 @@ def maybe_ask(session: Session, meeting: Meeting, live: LiveSession, *, since: d
         .order_by(Proposal.position)
     ).all()
 
-    if voice:
+    if any(not p.assignee for p in proposals):
         # An explanation of a product is not an assignment. A role only
         # suggests an owner for explicit commitments in the same domain.
         owner = voice_context.technical_owner(session, meeting)
@@ -110,18 +115,28 @@ def maybe_ask(session: Session, meeting: Meeting, live: LiveSession, *, since: d
         if changed:
             session.commit()
 
+    # A later turn may have filled the field without using the reply box.
+    open_proposals = {p.id: p for p in proposals}
+    for q in questions:
+        p = open_proposals.get(q.proposal_id)
+        if q.status == "pending" and (not p or (q.kind == "assignee" and p.assignee)
+                                      or (q.kind == "deadline" and p.due_date)):
+            q.status, q.answered_at = "dismissed", utcnow()
+    if session.dirty:
+        session.commit()
     if any(q.status == "pending" for q in questions) or len(questions) >= max_total:
         return None
     last = ensure_utc(live.last_question_at)
     if last and utcnow() - last < timedelta(seconds=gap):
         return None
 
-    for wanted in (("assignee",) if voice else ("assignee", "deadline", "confirm")):
+    for wanted in (("assignee", "deadline") if voice else ("assignee", "deadline", "confirm")):
         for proposal in proposals:
             meta = metas.get(proposal.id)
-            if meta is None:
+            if meta is None or meta.kind == "blocker":
                 continue
-            if voice and (not voice_context.needs_spoken_owner(proposal.source_quote)
+            if voice and ((wanted == "assignee" and not voice_context.needs_spoken_owner(proposal.source_quote)
+                           and not context.MODAL.search(fold(proposal.source_quote)))
                           or not meta.segment_id
                           or meta.kind in {"decision", "blocker"}
                           or (since and ensure_utc(proposal.created_at) < since)
@@ -129,14 +144,18 @@ def maybe_ask(session: Session, meeting: Meeting, live: LiveSession, *, since: d
                 continue
             if counts.get((proposal.id, wanted), 0) >= (1 if voice else MAX_ASKS_PER_TARGET):
                 continue
-            if wanted == "assignee" and proposal.assignee:
+            if wanted == "assignee" and (proposal.assignee or re.search(
+                r"\b(?:envisage|peut-etre|pourrait|reportons)\b", fold(proposal.source_quote)
+            )):
                 continue
-            if wanted == "deadline" and (proposal.due_date or not proposal.assignee):
+            quote = fold(proposal.source_quote)
+            if wanted == "deadline" and (proposal.due_date or not proposal.assignee
+                                          or not context.DATE_HINT.search(quote)):
                 continue
             if wanted == "confirm":
                 if not proposal.assignee or meta.confirmed_by:
                     continue
-                if not (proposal.needs_clarification or meta.confidence < 0.7):
+                if not re.search(r"\b(?:envisage|peut-etre|a confirmer|incertain)\b", quote):
                     continue
             question = AgentQuestion(
                 id=new_id(),
@@ -196,7 +215,7 @@ def answer_question(
         meta = session.get(LiveProposalMeta, proposal.id)
         if question.kind == "assignee":
             names = extraction.find_assignees(answer, list(meeting.participants or []))
-            if len(names) == 1:
+            if len(names) == 1 and not voice_context.NEGATIVE.search(fold(answer)) and "?" not in answer:
                 _set_field(session, proposal, answered_by, assignee=names[0])
                 resolved = True
                 reply = (
@@ -209,7 +228,7 @@ def answer_question(
                     "le responsable reste à définir."
                 )
         elif question.kind == "deadline":
-            due = extraction.parse_due_date(answer)
+            due = None if voice_context.NEGATIVE.search(fold(answer)) else context.due(answer)
             if due is not None:
                 _set_field(session, proposal, answered_by, due_date=due)
                 resolved = True

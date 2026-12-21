@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from . import events, extraction, llm_extraction
+from . import context, events, extraction, llm_extraction
 from .config import settings
 from .enums import ActionStatus, EventType, ProposalStatus, ReviewDecision
 from .errors import ConflictError, DomainError
@@ -118,6 +118,7 @@ def extract_proposals(session, meeting: Meeting) -> list[Proposal]:
     else:
         extracted = extraction.extract_actions(meeting.transcript, meeting.participants)
 
+    extracted = context.refine(extracted, meeting.transcript, meeting.participants or [])
     created: list[Proposal] = []
     for position, item in enumerate(extracted, start=1):
         due = item.due_date

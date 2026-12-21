@@ -35,3 +35,9 @@ The dashboard highlights blockers and due dates. Assignees submit evidence of co
 ![Suivi des actions · Action tracking](actions.png)
 
 [Configuration et limites · Deployment notes](../DEPLOYMENT.md)
+
+## Contexte de réunion / Meeting context
+
+FR — L’assistant peut relier une responsabilité IA à une tâche explicite sur un LLM, conserver la citation et signaler un choix remplacé. La dictée locale dépend du navigateur. [Scénarios de vérification](../CONTEXT_QA.md).
+
+EN — The assistant can link an explicitly assigned AI role to an LLM task, preserve the supporting quote and mark a superseded decision. On-device dictation requires browser support. Human approval creates the task.
