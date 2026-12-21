@@ -17,3 +17,17 @@ Les sept tests frontend et la compilation Vite passent. En cours, contrôle axe 
 Les boîtes de dialogue natives remplacent les prompts. Le profil utilisateur garde les préférences sur cet appareil. La revue initialise les participants avant les autres lectures. La première visite a signalé un HTTP 500. Le parcours complet a réussi après séquencement, sans erreur console. Axe a détecté un nom accessible qui différenciait AI du nom visible et un lien peu distinct. Les deux ont été corrigés.
 
 Les vérifications Chrome couvrent l’import, l’extraction, l’annulation, l’approbation, le suivi, la soumission, la revue, le rechargement et le clavier. Nouveau passage requis pour validation-mobile, un contrôle à 390 px a signalé un dépassement de 158 px. Les autres mesures sont sans dépassement. La salle de réunion a présenté les deux propositions attendues, avec l’API locale.
+
+## 04 · Première preview et optimisation
+
+Le commit 1fd2b70 est sur feature/decision-studio. Première preview vérifiée dans Chrome sur https://meeting2action-c0qpx3uc0-sihama.vercel.app avec le parcours d’accueil, la santé de l’API et les sept indicateurs. Le dépassement mobile ne se reproduit plus après stabilisation du rendu. Les 17 vues, le parcours de validation et les contrôles de mouvement et de repli SVG passent.
+
+Premier affichage distant mesuré à 12,896 s sur ce poste. Optimisations en vérification avec chargement différé des dix routes de travail, préchargement des polices, compilation du shader après affichage et réduction du coût des images lentes. La salle permet de parcourir les éléments détectés. Les tests échouent désormais en cas de violation axe ciblée.
+
+## 05 · Code vérifié et publié sur GitHub
+
+52ce9b4 est poussé sur feature/decision-studio. Les 7 tests, TypeScript, Vite, les 17 vues et les 8 étapes du parcours passent. Le test de rendu confirme le SVG, le mouvement réduit et la largeur de validation jusqu’à 320 px. La navigation entre deux propositions dans la salle mobile et la reprise automatique passent également. Le script initial descend à 69,11 Ko gzip. Preview finale en cours, puis vérification à distance et publication des captures.
+
+## 06 · Livraison
+
+[Preview finale](https://meeting2action-r5bgz5n7c-sihama.vercel.app) READY. Vercel demande une session authentifiée. Accueil HTTP 200, WebGL, parcours, tableau de bord rechargé avec sept indicateurs et API de santé HTTP 200 vérifiés. Premier contenu distant observé à 7,964 s. Le rapport [FRONTEND_3D_REDESIGN_REPORT](docs/FRONTEND_3D_REDESIGN_REPORT.md) contient les captures, résultats et limites. Aucun déploiement de production ni courriel. Prochaine étape avant diffusion, profiler la latence, vérifier les appareils physiques et tester sur un backend distant isolé.
