@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { liveApi } from '../api/live'
 import { useToast } from '../components/ToastContainer'
@@ -44,20 +44,30 @@ function ReviewRoom({ meetingId }: { meetingId: string }) {
   const [sending, setSending] = useState(false)
   const [lastResults, setLastResults] = useState<NotificationLogEntry[]>([])
 
+  const loadId=useRef(0)
   const load = useCallback(async () => {
+    const turn=++loadId.current
     try {
-      const [m, r, c, p, h] = await Promise.all([
-        liveApi.participants.list(meetingId), liveApi.review(meetingId), liveApi.notifications.config(),
+      // The first participants request can initialize an imported meeting.
+      const m = await liveApi.participants.list(meetingId)
+      if(turn!==loadId.current)return
+      const [r, c, p, h] = await Promise.all([
+        liveApi.review(meetingId), liveApi.notifications.config(),
         liveApi.notifications.preview(meetingId, eventType), liveApi.notifications.history(meetingId),
       ])
+      if(turn!==loadId.current)return
       setMembers(m.items); setReview(r); setConfig(c); setPreviews(p.items); setHistory(h.items)
       setSelected(prev => Object.fromEntries(p.items.map(item => [item.participant_id, prev[item.participant_id] ?? item.will_send])))
       setError(null)
     } catch (err) {
+      if(turn!==loadId.current)return
       setError(err instanceof Error ? err.message : 'Chargement impossible')
     }
   }, [meetingId, eventType])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    const timer=window.setTimeout(()=>void load(),0)
+    return ()=>{window.clearTimeout(timer);loadId.current++}
+  }, [load])
 
   const chosen = previews.filter(p => selected[p.participant_id] && p.will_send)
 
@@ -84,8 +94,8 @@ function ReviewRoom({ meetingId }: { meetingId: string }) {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Revue finale — {review.title}</h1>
-          <p className="page-subtitle">Équipe, tâches approuvées par responsable et notifications</p>
+          <h1 className="page-title">{review.title}</h1>
+          <p className="page-subtitle">Revue finale · Vérifiez les tâches par personne avant de préparer les notifications.</p>
         </div>
         <Link className="btn btn-secondary" to={`/meetings/${meetingId}/live`}>Retour à la réunion</Link>
       </div>
@@ -105,7 +115,7 @@ function ReviewRoom({ meetingId }: { meetingId: string }) {
         <div className="card-content">
           {review.pending_proposals > 0 && (
             <div className="notice notice-warning">
-              {review.pending_proposals} proposition(s) non décidée(s) : elles ne sont pas des tâches. <Link to={`/meetings/${meetingId}/live`}>Les examiner</Link>
+              {review.pending_proposals} proposition(s) non décidée(s) : elles ne sont pas des tâches. <Link to={`/meetings/${meetingId}/proposals`}>Les examiner</Link>
             </div>
           )}
           {review.groups.length === 0 && <div className="empty-state">Aucune tâche approuvée pour l'instant.</div>}
@@ -142,7 +152,7 @@ function ReviewRoom({ meetingId }: { meetingId: string }) {
           </p>
           <div className="form-group">
             <label className="form-label" htmlFor="event-type">Type de notification</label>
-            <select id="event-type" className="form-input" value={eventType} onChange={e => setEventType(e.target.value)}>
+            <select id="event-type" className="form-input" value={eventType} disabled={sending} onChange={e => {setPreviews([]);setConfirming(false);setEventType(e.target.value)}}>
               {config.event_types.map(type => <option key={type} value={type}>{EVENT_LABELS[type] ?? type}</option>)}
             </select>
           </div>
@@ -204,7 +214,7 @@ function ReviewRoom({ meetingId }: { meetingId: string }) {
               <p>Mode : <strong>{config.mode === 'real_email' ? 'ENVOI RÉEL' : 'simulation (aucun e-mail réel)'}</strong></p>
               <p>Destinataires :</p>
               <ul>{chosen.map(p => <li key={p.participant_id}>{p.name} — {p.email} ({p.tasks.length} tâche(s))</li>)}</ul>
-              <p className="form-hint">Chaque destinataire ne recevra qu'un message ; un second clic ne renverra rien.</p>
+              <p className="form-hint">Chaque demande identique est enregistrée une seule fois.</p>
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setConfirming(false)} disabled={sending}>Annuler</button>

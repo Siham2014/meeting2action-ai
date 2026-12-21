@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Overview } from '../components/Studio'
 import { Link } from 'react-router-dom'
 import { api, mockApi, USE_MOCK_MODE } from '../api'
 import { DashboardMetrics, Meeting, Action } from '../types'
@@ -89,17 +90,18 @@ export function Dashboard() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Tableau de bord</h1>
-          <p className="page-subtitle">Vue d'ensemble des réunions et actions</p>
+          <p className="page-subtitle">Retrouvez vos réunions et les engagements à suivre.</p>
         </div>
         <Link to="/meetings/import" className="btn btn-primary">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
-          Nouvelle réunion
+          Importer un texte
         </Link>
       </div>
 
+      <Overview data={metrics}/>
       <div className="stats-grid" role="region" aria-label="Indicateurs clés">
         {stats.map((stat, i) => (
           <div key={i} className="stat-card">
@@ -118,7 +120,7 @@ export function Dashboard() {
         <section className="card" aria-labelledby="recent-meetings-title">
           <div className="card-header">
             <h2 id="recent-meetings-title" className="card-title">Réunions récentes</h2>
-            <Link to="/meetings/import" className="btn btn-sm btn-ghost">Voir tout</Link>
+            <Link to="/meetings/live" className="btn btn-sm btn-ghost">Ouvrir une salle</Link>
           </div>
           <div className="card-content">
             {recentMeetings.length === 0 ? (

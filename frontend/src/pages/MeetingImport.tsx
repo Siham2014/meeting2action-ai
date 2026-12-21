@@ -1,3 +1,4 @@
+import { Preparation } from '../components/Studio'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, mockApi, SAMPLE_MEETING, USE_MOCK_MODE } from '../api'
@@ -85,14 +86,15 @@ export function MeetingImport() {
   }
 
   return (
-    <div style={{ maxWidth: '800px' }}>
+    <div className="prepare">
       <div className="page-header">
         <div>
           <h1 className="page-title">Importer une réunion</h1>
-          <p className="page-subtitle">Créez une nouvelle réunion à partir d'une transcription textuelle</p>
+          <p className="page-subtitle">Collez les échanges et précisez qui a participé pour faciliter l’attribution.</p>
         </div>
       </div>
 
+      <Preparation title={formData.title} names={formData.participants} text={formData.transcript}/>
       <div className="card">
         <form onSubmit={handleSubmit} className="card-content" noValidate>
           <div className="form-group">
@@ -120,7 +122,7 @@ export function MeetingImport() {
                     className="form-input"
                     value={participant}
                     onChange={e => updateParticipant(index, e.target.value)}
-                    placeholder={`Participant ${index + 1} (nom, rôle)`}
+                    aria-label={`Nom du participant ${index + 1}`} placeholder={`Participant ${index + 1} (nom, rôle)`}
                     aria-invalid={!!errors.participants}
                     aria-describedby={errors.participants ? 'participants-error' : undefined}
                   />

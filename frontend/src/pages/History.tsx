@@ -26,7 +26,8 @@ export function History() {
       }
       setActions(allActions)
       if (allActions.length > 0 && !selectedActionId) {
-        setSelectedActionId(allActions[0].id)
+        const chosen=new URLSearchParams(location.search).get('action')
+        setSelectedActionId(allActions.find(a=>a.id===chosen)?.id??allActions[0].id)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur de chargement')
@@ -85,12 +86,12 @@ export function History() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Historique et traçabilité</h1>
+          <h1 className="page-title">Journal des actions</h1>
           <p className="page-subtitle">Consultez l'historique complet des changements sur les actions</p>
         </div>
       </div>
 
-      <div className="section-grid" style={{ gridTemplateColumns: '320px 1fr' }}>
+      <div className="section-grid history-grid">
         <section className="card" style={{ height: 'fit-content', maxHeight: 'calc(100vh - 200px)', overflow: 'auto' }}>
           <div className="card-header">
             <h2 className="card-title">Actions</h2>
@@ -110,7 +111,7 @@ export function History() {
                   <li key={action.id}>
                     <button
                       className={`btn btn-secondary ${selectedActionId === action.id ? 'active' : ''}`}
-                      onClick={() => setSelectedActionId(action.id)}
+                      aria-pressed={selectedActionId===action.id} onClick={() => setSelectedActionId(action.id)}
                       style={{
                         width: '100%',
                         textAlign: 'left',
@@ -124,7 +125,7 @@ export function History() {
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 500, fontSize: '14px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontWeight: 500, fontSize: '14px', whiteSpace: 'normal' }}>
                           {action.title}
                         </div>
                         <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>

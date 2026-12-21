@@ -1,3 +1,4 @@
+import { review } from '../lib/review'
 import { useState, useEffect } from 'react'
 import { api, mockApi, USE_MOCK_MODE } from '../api'
 import { Action } from '../types'
@@ -35,11 +36,12 @@ export function Validation() {
   const approvedActions = actions.filter(a => a.status === 'APPROVED')
 
   const handleReview = async (action: Action, decision: 'approve' | 'request_changes') => {
-    const comment = prompt(decision === 'approve'
-      ? 'Commentaire de validation (optionnel) :'
-      : 'Motif de la demande de correction :')
-    if (comment === null) return
-
+    const approve=decision==='approve'
+    const fields=await review(approve?'Valider la livraison':'Demander une correction',action.title,[
+      {key:'comment',label:approve?'Commentaire':'Correction attendue',optional:approve},
+    ])
+    if(!fields)return
+    const {comment}=fields
     try {
       const apiClient = USE_MOCK_MODE ? mockApi : api
       const updated = await apiClient.actions.review(action.id, {
@@ -53,7 +55,7 @@ export function Validation() {
         title: decision === 'approve' ? 'Réalisation validée' : 'Correction demandée',
         message: decision === 'approve'
           ? 'L\'action est maintenant validée définitivement'
-          : 'Le collaborateur a été notifié pour corriger',
+          : 'La tâche est de nouveau en cours',
       })
     } catch (err) {
       showToast({ type: 'error', title: 'Erreur', message: err instanceof Error ? err.message : 'Validation échouée' })
@@ -88,24 +90,24 @@ export function Validation() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Validation des réalisations</h1>
+          <h1 className="page-title">Validation des livraisons</h1>
           <p className="page-subtitle">
             {inReviewActions.length} action(s) en attente de validation • {approvedActions.length} validée(s)
           </p>
         </div>
       </div>
 
-      <div className="alert-banner" role="alert">
+      <div className="alert-banner" role="note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <circle cx="12" cy="12" r="10" />
           <line x1="12" y1="8" x2="12" y2="12" />
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
         <div className="alert-content">
-          <div className="alert-title">Différence importante entre les statuts</div>
+          <div className="alert-title">Comment vérifier une livraison ?</div>
           <div className="alert-message">
-            <strong>En validation (IN_REVIEW)</strong> : Le collaborateur a soumis son travail avec preuve, en attente de votre validation.<br />
-            <strong>Validé (APPROVED)</strong> : Vous avez confirmé la réalisation, l'action est close et tracée.
+            <strong>En validation</strong> : Le collaborateur a soumis son travail avec preuve, en attente de votre validation.<br />
+            <strong>Validé</strong> : Vous avez confirmé la réalisation, l'action est close et tracée.
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import type { Meeting, Proposal, Action, HistoryEvent, DashboardMetrics, MeetingImportRequest, ProposalUpdateRequest, ProposalApproveRequest, ProposalRejectRequest, ActionStatusUpdateRequest, ActionSubmitRequest, ActionReviewRequest, ApiError } from '../types'
 
 import { API_BASE_URL, apiHeaders } from './connection'
-const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true'
+const USE_MOCK = import.meta.env.DEV && (localStorage.getItem('mockMode') ?? import.meta.env.VITE_USE_MOCK) === 'true'
 const DEMO_ROLE = import.meta.env.VITE_DEMO_ROLE || 'organizer'
 
 const mockDelay = (ms: number = 300) => new Promise(resolve => setTimeout(resolve, ms))

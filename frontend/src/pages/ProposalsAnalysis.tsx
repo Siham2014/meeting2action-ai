@@ -1,3 +1,4 @@
+import { review } from '../lib/review'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { api, mockApi, USE_MOCK_MODE } from '../api'
@@ -61,12 +62,12 @@ export function ProposalsAnalysis() {
   }
 
   const handleApprove = async (proposal: Proposal) => {
-    const assignee = prompt('Responsable de l\'action :', proposal.assignee || '')
-    if (!assignee) return
-
-    const dueDate = prompt('Échéance (YYYY-MM-DD, optionnel) :', proposal.due_date || '')
-    if (dueDate === null) return
-
+    const fields = await review('Créer la tâche', proposal.text, [
+      {key:'assignee',label:'Responsable',value:proposal.assignee},
+      {key:'dueDate',label:'Échéance',type:'date',value:proposal.due_date,optional:true},
+    ])
+    if (!fields) return
+    const {assignee,dueDate}=fields
     try {
       const apiClient = USE_MOCK_MODE ? mockApi : api
       await apiClient.proposals.approve(proposal.id, {
@@ -82,7 +83,7 @@ export function ProposalsAnalysis() {
   }
 
   const handleReject = async (proposal: Proposal) => {
-    const reason = prompt('Motif du rejet :')
+    const reason = (await review('Rejeter la proposition', proposal.text, [{key:'reason',label:'Motif du rejet'}]))?.reason
     if (!reason) return
 
     try {
@@ -134,7 +135,7 @@ export function ProposalsAnalysis() {
             </svg>
             Retour à la réunion
           </Link>
-          <h1 className="page-title">Analyse des décisions</h1>
+          <h1 className="page-title">Revue des propositions</h1>
           <p className="page-subtitle">{meetingTitle} • {proposals.length} proposition(s) détectée(s)</p>
         </div>
       </div>

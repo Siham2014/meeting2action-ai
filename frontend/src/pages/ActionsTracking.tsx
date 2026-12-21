@@ -1,3 +1,5 @@
+import { Link, useNavigate } from 'react-router-dom'
+import { review } from '../lib/review'
 import { useState, useEffect } from 'react'
 import { api, mockApi, USE_MOCK_MODE } from '../api'
 import { Action, ActionStatus, ActionStatusUpdate } from '../types'
@@ -5,6 +7,7 @@ import { useToast } from '../components/ToastContainer'
 
 export function ActionsTracking() {
   const { showToast } = useToast()
+  const [meetingNames,setMeetingNames]=useState<Record<string,string>>({})
   const [actions, setActions] = useState<Action[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -24,6 +27,7 @@ export function ActionsTracking() {
       setLoading(true)
       const apiClient = USE_MOCK_MODE ? mockApi : api
       const meetings = await apiClient.meetings.list()
+      setMeetingNames(Object.fromEntries(meetings.items.map(m=>[m.id,m.title])))
       let allActions: Action[] = []
       for (const meeting of meetings.items) {
         const res = await apiClient.meetings.getActions(meeting.id)
@@ -38,10 +42,11 @@ export function ActionsTracking() {
   }
 
   const handleStatusChange = async (action: Action, newStatus: ActionStatusUpdate) => {
-    const comment = newStatus === 'BLOCKED'
-      ? prompt('Commentaire sur le blocage (optionnel) :')
-      : undefined
-
+    const reason = newStatus==='BLOCKED' ? await review('Signaler le blocage',action.title,[
+      {key:'comment',label:'Obstacle rencontré',optional:true},
+    ]) : undefined
+    if(reason===null)return
+    const comment=reason?.comment
     try {
       setUpdatingId(action.id)
       const apiClient = USE_MOCK_MODE ? mockApi : api
@@ -60,11 +65,12 @@ export function ActionsTracking() {
   }
 
   const handleSubmit = async (action: Action) => {
-    const proofLink = prompt('Lien de preuve (GitHub, Figma, etc.) - optionnel :')
-    if (proofLink === null) return
-
-    const comment = prompt('Commentaire sur la réalisation - optionnel :')
-
+    const fields=await review('Soumettre la réalisation',action.title,[
+      {key:'proofLink',label:'Lien de preuve',type:'url',optional:true},
+      {key:'comment',label:'Commentaire',optional:true},
+    ])
+    if(!fields)return
+    const {proofLink,comment}=fields
     try {
       setUpdatingId(action.id)
       const apiClient = USE_MOCK_MODE ? mockApi : api
@@ -137,6 +143,12 @@ export function ActionsTracking() {
         </div>
       </div>
 
+      <div className="track-filters" role="group" aria-label="Parcourir les actions par état">
+        {statusOptions.map(opt=><button key={opt.value} type="button" aria-pressed={filters.status===opt.value}
+          onClick={()=>setFilters(prev=>({...prev,status:opt.value}))}>
+          <span>{opt.label}</span><strong>{actions.filter(a=>!opt.value||a.status===opt.value).length}</strong>
+        </button>)}
+      </div>
       <div className="card" style={{ marginBottom: '20px' }}>
         <div className="card-content">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', alignItems: 'end' }}>
@@ -216,7 +228,7 @@ export function ActionsTracking() {
                       <td>
                         <div style={{ fontWeight: 500 }}>{action.title}</div>
                         <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                          Réunion: {action.meeting_id}
+                          <Link to={`/meetings/${action.meeting_id}`}>{meetingNames[action.meeting_id] || "Voir la réunion"}</Link>
                         </div>
                       </td>
                       <td><span className="action-assignee">{action.assignee}</span></td>
@@ -260,6 +272,7 @@ function ActionMenu({
   onStatusChange: (action: Action, status: ActionStatusUpdate) => void
   onSubmit: (action: Action) => void
 }) {
+  const navigate=useNavigate()
   const [open, setOpen] = useState(false)
 
   const canTransition = (from: ActionStatus, to: ActionStatus): boolean => {
@@ -277,12 +290,12 @@ function ActionMenu({
   const availableStatuses = editableStatuses.filter(status => canTransition(action.status, status))
 
   return (
-    <div className="dropdown">
+    <div className="dropdown" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false)}}>
       <button
         className="btn btn-ghost btn-icon btn-sm"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        aria-haspopup="true"
+
         aria-label="Actions pour cette tâche"
         disabled={updating}
       >
@@ -293,12 +306,12 @@ function ActionMenu({
         </svg>
       </button>
       {open && (
-        <div className="dropdown-menu" role="menu">
+        <div className="dropdown-menu" role="group" aria-label="Modifier la tâche">
           {availableStatuses.map(status => (
             <button
               key={status}
               className="dropdown-item"
-              role="menuitem"
+
               onClick={() => { onStatusChange(action, status); setOpen(false) }}
               disabled={updating}
             >
@@ -311,7 +324,7 @@ function ActionMenu({
               <div className="dropdown-divider" />
               <button
                 className="dropdown-item"
-                role="menuitem"
+
                 onClick={() => { onSubmit(action); setOpen(false) }}
                 disabled={updating}
               >
@@ -339,8 +352,8 @@ function ActionMenu({
           <div className="dropdown-divider" />
           <button
             className="dropdown-item"
-            role="menuitem"
-            onClick={() => { window.open(`/actions/${action.id}/history`, '_blank'); setOpen(false) }}
+
+            onClick={() => { navigate('/history?action='+encodeURIComponent(action.id)); setOpen(false) }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: '8px' }}>
               <circle cx="12" cy="12" r="10" />

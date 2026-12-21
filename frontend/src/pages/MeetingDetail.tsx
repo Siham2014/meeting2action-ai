@@ -140,6 +140,12 @@ export function MeetingDetail() {
         </div>
       </div>
 
+      <div className="meeting-route" aria-label="Étapes de la réunion">
+        <span>01 · Transcription</span>
+        <Link to={`/meetings/${id}/proposals`}>02 · Propositions ({proposals.length})</Link>
+        <Link to={`/meetings/${id}/review`}>03 · Revue par personne</Link>
+        <Link to="/actions">04 · Suivi</Link>
+      </div>
       <div className="stats-grid" style={{ marginBottom: '24px' }}>
         <div className="stat-card">
           <div className="stat-icon" style={{ background: 'var(--color-primary-light)', color: 'var(--color-primary)' }}>

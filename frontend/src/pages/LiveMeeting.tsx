@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { spokenOwner } from '../lib/voiceAnswer'
+import { RoomSignal, Preparation } from '../components/Studio'
 import { LocalDictation } from '../components/LocalDictation'
 import { api } from '../api'
 import { liveApi } from '../api/live'
@@ -76,13 +77,14 @@ function LiveSetup() {
   }
 
   return (
-    <div style={{ maxWidth: 800 }}>
+    <div className="prepare">
       <div className="page-header">
         <div>
           <h1 className="page-title">Réunion en direct</h1>
-          <p className="page-subtitle">Préparez la réunion : participants, puis démarrez la transcription et l'assistant.</p>
+          <p className="page-subtitle">Nommez votre réunion et ajoutez les personnes qui y participent.</p>
         </div>
       </div>
+      <Preparation title={title} names={members.map(m=>m.name)}/>
       <div className="card">
         <form className="card-content" onSubmit={submit} noValidate>
           <div className="form-group">
@@ -273,7 +275,10 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
   useEffect(() => () => voiceCancelRef.current(), [])
 
   const transcriptEnd = useRef<HTMLDivElement>(null)
-  useEffect(() => { transcriptEnd.current?.scrollIntoView?.({ block: 'nearest' }) }, [state?.segments.length])
+  useEffect(() => {
+    const panel=transcriptEnd.current?.parentElement
+    if(panel)panel.scrollTop=panel.scrollHeight
+  }, [state?.segments.length])
 
   /* --- commandes de session --- */
   const run = async (task: () => Promise<void>) => {
@@ -329,13 +334,14 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
       <div className="page-header">
         <div>
           <h1 className="page-title">{state.title}</h1>
-          <p className="page-subtitle">Réunion en direct — transcription incrémentale, propositions non confirmées et agent de clarification</p>
+          <p className="page-subtitle">Relisez les extraits et confirmez les propositions avant de créer les tâches.</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <Link className="btn btn-secondary" to={`/meetings/${meetingId}/review`}>Revue finale et notifications</Link>
         </div>
       </div>
 
+      <RoomSignal state={state} level={recording?mic.level:0}/>
       {/* Indicateur d'enregistrement + commandes */}
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-content">
@@ -436,7 +442,7 @@ function LiveRoom({ meetingId }: { meetingId: string }) {
                 <label className="form-label" htmlFor="reviewer">Approuvé par</label>
                 <input id="reviewer" className="form-input" value={reviewer} onChange={e => { setReviewer(e.target.value); localStorage.setItem('m2a-reviewer', e.target.value) }} />
               </div>
-              {session && <p className="form-hint">Analyse : {session.analysis_status === 'fallback_rules' ? `repli règles (${session.analysis_error ?? 'LLM indisponible'})` : session.analysis_status}</p>}
+              {session && <p className="form-hint">Analyse · {session.analysis_status === 'fallback_rules' ? `repli règles (${session.analysis_error ?? 'LLM indisponible'})` : session.analysis_status === 'ok' ? 'terminée' : session.analysis_status === 'running' ? 'en cours' : session.analysis_status === 'error' ? 'indisponible' : 'en attente'}</p>}
               {pendingProposals.length === 0 && <div className="empty-state">Aucune proposition en attente. L'IA ne crée jamais de tâche seule.</div>}
               {pendingProposals.map(p => (
                 <ProposalCard key={p.id} proposal={p} participants={participants} reviewer={reviewer} onChanged={refresh} />
@@ -609,12 +615,12 @@ function AgentPanel({ state, meetingId, voiceSupported, speaking, onChanged, onA
     }
   }
   if (!session) {
-    return <div className="card"><div className="card-header"><h2 className="card-title">Agent de réunion</h2></div><div className="card-content"><p className="form-hint">Démarrez la réunion pour activer l'agent.</p></div></div>
+    return <div className="card"><div className="card-header"><h2 className="card-title">Assistant de réunion</h2></div><div className="card-content"><p className="form-hint">Démarrez la réunion pour activer l'agent.</p></div></div>
   }
   return (
     <div className="card">
       <div className="card-header">
-        <h2 className="card-title">Agent de réunion</h2>
+        <h2 className="card-title">Assistant de réunion</h2>
         <span className={`badge ${session.agent_enabled ? 'badge-success' : 'badge-gray'}`}>{session.agent_enabled ? 'actif' : 'muet'}</span>
       </div>
       <div className="card-content">
