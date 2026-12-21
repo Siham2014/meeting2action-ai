@@ -31,3 +31,7 @@ Premier affichage distant mesuré à 12,896 s sur ce poste. Optimisations en vé
 ## 06 · Livraison
 
 [Preview finale](https://meeting2action-r5bgz5n7c-sihama.vercel.app) READY. Vercel demande une session authentifiée. Accueil HTTP 200, WebGL, parcours, tableau de bord rechargé avec sept indicateurs et API de santé HTTP 200 vérifiés. Premier contenu distant observé à 7,964 s. Le rapport [FRONTEND_3D_REDESIGN_REPORT](docs/FRONTEND_3D_REDESIGN_REPORT.md) contient les captures, résultats et limites. Aucun déploiement de production ni courriel. Prochaine étape avant diffusion, profiler la latence, vérifier les appareils physiques et tester sur un backend distant isolé.
+
+## 07 · Dictée française
+
+La branche contient 0de7af4 pour la dictée et fad4eee pour la relecture. [Preview](https://meeting2action-dd4ffb1ib-sihama.vercel.app/meetings/live) READY. Reconnaissance réelle d’une piste synthétique et correction avant analyse vérifiées. Microphone physique et moteur hors ligne non vérifiés. Voir [le protocole, les limites et la capture](docs/LIVE_BROWSER_DICTATION.md). Production inchangée.
